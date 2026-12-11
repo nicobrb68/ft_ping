@@ -1,5 +1,9 @@
 #include "ft_ping.h"
 
+/*
+** Internet checksum (RFC 1071): add the data as 16-bit words,
+** fold the overflow back into 16 bits, then invert all the bits.
+*/
 static unsigned short	checksum(void *data, int len)
 {
 	unsigned short	*ptr;	// reads 2 bytes at a time
@@ -16,10 +20,11 @@ static unsigned short	checksum(void *data, int len)
 	if (len == 1)
 		sum += *(unsigned char *)ptr;	// odd size: last byte alone
 	while (sum >> 16)
-		sum = (sum & 0xFFFF) + (sum >> 16);
+		sum = (sum & 0xFFFF) + (sum >> 16);	// fold the overflow
 	return (~sum);
 }
 
+/* Echo request: 8-byte ICMP header + 56 bytes of data (send time first) */
 void	build_packet(t_ping *ping, char *packet)
 {
 	struct icmphdr	*icmp;
@@ -32,6 +37,6 @@ void	build_packet(t_ping *ping, char *packet)
 	icmp->un.echo.id = htons(ping->id);
 	icmp->un.echo.sequence = htons(ping->seq);
 	gettimeofday(&now, NULL);
-	memcpy(packet + 8, &now, sizeof(now));
-	icmp->checksum = checksum(packet, PACKET_SIZE);
+	memcpy(packet + 8, &now, sizeof(now));	// the reply echoes it back: used for the RTT
+	icmp->checksum = checksum(packet, PACKET_SIZE);	// last: it covers every byte
 }

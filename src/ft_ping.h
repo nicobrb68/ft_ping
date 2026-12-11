@@ -11,6 +11,7 @@
 # include <errno.h>			// errno
 # include <sys/time.h>		// gettimeofday, struct timeval
 # include <netinet/ip_icmp.h>	// struct icmphdr, ICMP_ECHO
+# include <netinet/ip.h>	// struct iphdr
 
 # define EXIT_USAGE 64
 # define PACKET_SIZE 64

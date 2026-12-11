@@ -5,7 +5,7 @@ int	main(int argc, char **argv)
 	t_ping	ping;
 
 	memset(&ping, 0, sizeof(ping));
-	ping.id = getpid() & 0xFFFF;
+	ping.id = getpid() & 0xFFFF;	// identifies our packets (16 bits)
 	parse_args(argc, argv, &ping);
 	resolve_host(&ping);
 	create_socket(&ping);

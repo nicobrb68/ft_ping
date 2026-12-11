@@ -20,6 +20,7 @@ static void	usage_error(void)
 	exit(EXIT_USAGE);
 }
 
+/* True if arg is "--" + the start of name: "--verb" matches "verbose" */
 static int	is_long_option(char *arg, char *name)
 {
 	int	len;
@@ -28,6 +29,7 @@ static int	is_long_option(char *arg, char *name)
 	return (len > 0 && strncmp(arg + 2, name, len) == 0);
 }
 
+/* Read the command line: options (-v, -?) and the host */
 void	parse_args(int argc, char **argv, t_ping *ping)
 {
 	int	options_done;

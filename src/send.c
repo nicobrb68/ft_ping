@@ -1,5 +1,6 @@
 #include "ft_ping.h"
 
+/* Build a new echo request and send it to the host */
 void	send_packet(t_ping *ping)
 {
 	ssize_t	res;
