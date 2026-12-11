@@ -8,9 +8,9 @@
 # include <arpa/inet.h>		// inet_ntop
 # include <netinet/in.h>	// struct sockaddr_in
 # include <unistd.h>		// close
-# include <errno.h>
-# include <sys/time.h>
-# include <netinet/ip_icmp.h>
+# include <errno.h>			// errno
+# include <sys/time.h>		// gettimeofday, struct timeval
+# include <netinet/ip_icmp.h>	// struct icmphdr, ICMP_ECHO
 
 # define EXIT_USAGE 64
 # define PACKET_SIZE 64
@@ -43,11 +43,14 @@ typedef struct s_ping
 	int					sockfd;
 	int					id;
 	int					seq;
+	int					raw;					// 1 if SOCK_RAW, 0 if SOCK_DGRAM
 }	t_ping;
 
 void	parse_args(int argc, char **argv, t_ping *ping);
 void	resolve_host(t_ping *ping);
 void	create_socket(t_ping *ping);
 void	build_packet(t_ping *ping, char *packet);
+void	send_packet(t_ping *ping);
+void	recv_packet(t_ping *ping);
 
 #endif

@@ -1,26 +1,26 @@
 #include "ft_ping.h"
 
 /* Placeholder: replace with the exact output of inetutils `ping -?` */
-char	*help =
+static char	*help =
 	"Usage: ping [OPTION...] HOST ...\n"
 	"Send ICMP ECHO_REQUEST packets to network hosts.\n"
 	"\n"
 	"  -v, --verbose              verbose output\n"
 	"  -?, --help                 give this help list\n";
 
-void	print_help(void)
+static void	print_help(void)
 {
 	printf("%s", help);
 	exit(0);
 }
 
-void	usage_error(void)
+static void	usage_error(void)
 {
 	fprintf(stderr, "Try 'ft_ping --help' or 'ft_ping --usage' for more information.\n");
 	exit(EXIT_USAGE);
 }
 
-int	is_long_option(char *arg, char *name)
+static int	is_long_option(char *arg, char *name)
 {
 	int	len;
 

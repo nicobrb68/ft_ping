@@ -4,9 +4,13 @@ void	create_socket(t_ping *ping)
 {
 	int	res;
 
+	ping->raw = 1;
 	res = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
 	if (res == -1)
+	{
+		ping->raw = 0;
 		res = socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP);
+	}
 	if (res == -1)
 	{
 		fprintf(stderr, "ft_ping: socket: %s\n", strerror(errno));

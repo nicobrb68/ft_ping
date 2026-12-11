@@ -1,6 +1,6 @@
 #include "ft_ping.h"
 
-unsigned short	checksum(void *data, int len)
+static unsigned short	checksum(void *data, int len)
 {
 	unsigned short	*ptr;	// reads 2 bytes at a time
 	unsigned int	sum;

@@ -23,6 +23,10 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [ ] Lancer `ping 8.8.8.8` sans être root : noter le message d'erreur exact (on a mis `ft_ping: socket: ...`)
 - [ ] En root, vérifier que `ft_ping` utilise bien le `SOCK_RAW` (et pas le `SOCK_DGRAM` de secours)
 
+## Envoi
+- [ ] Message exact quand l'envoi échoue (on a mis `ft_ping: sending packet: ...`).
+      Pour provoquer l'erreur : couper le réseau de la VM pendant que ping tourne
+
 ## Affichage
 - [ ] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`
 - [ ] Ligne d'en-tête avec `-v` (elle affiche aussi l'id)
