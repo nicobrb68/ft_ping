@@ -1,0 +1,16 @@
+#include "ft_ping.h"
+
+void	create_socket(t_ping *ping)
+{
+	int	res;
+
+	res = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+	if (res == -1)
+		res = socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP);
+	if (res == -1)
+	{
+		fprintf(stderr, "ft_ping: socket: %s\n", strerror(errno));
+		exit(1);
+	}
+	ping->sockfd = res;
+}

@@ -19,6 +19,10 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 ## Résolution DNS
 - [ ] `ping nexistepas.xyz` : message `unknown host` et code (on a mis 1)
 
+## Socket
+- [ ] Lancer `ping 8.8.8.8` sans être root : noter le message d'erreur exact (on a mis `ft_ping: socket: ...`)
+- [ ] En root, vérifier que `ft_ping` utilise bien le `SOCK_RAW` (et pas le `SOCK_DGRAM` de secours)
+
 ## Affichage
 - [ ] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`
 - [ ] Ligne d'en-tête avec `-v` (elle affiche aussi l'id)
