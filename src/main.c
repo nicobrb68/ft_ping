@@ -45,7 +45,10 @@ int	main(int argc, char **argv)
 	parse_args(argc, argv, &ping);
 	resolve_host(&ping);
 	create_socket(&ping);
-	printf("PING %s (%s): 56 data bytes\n", ping.host, ping.ip);
+	printf("PING %s (%s): 56 data bytes", ping.host, ping.ip);
+	if (ping.verbose)
+		printf(", id 0x%04x = %d", ping.id, ping.id);	// our identifier, hex and decimal
+	printf("\n");
 	signal(SIGINT, handle_sigint);
 	while (!g_stop)
 	{
