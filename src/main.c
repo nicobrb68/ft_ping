@@ -27,6 +27,7 @@ int	main(int argc, char **argv)
 		ping.seq++;
 		sleep(1);
 	}
+	print_stats(&ping);
 	close(ping.sockfd);
 	return (0);
 }

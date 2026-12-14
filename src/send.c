@@ -7,7 +7,10 @@ void	send_packet(t_ping *ping)
 	char	packet[PACKET_SIZE];
 
 	build_packet(ping, packet);
-	res = sendto(ping->sockfd, packet, PACKET_SIZE, 0, (struct sockaddr *)&ping->addr, sizeof(ping->addr));
+	res = sendto(ping->sockfd, packet, PACKET_SIZE, 0,
+			(struct sockaddr *)&ping->addr, sizeof(ping->addr));
 	if (res == -1)
 		fprintf(stderr, "ft_ping: sending packet: %s\n", strerror(errno));
+	else
+		ping->transmitted++;
 }

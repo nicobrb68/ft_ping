@@ -51,4 +51,12 @@ void	recv_packet(t_ping *ping)
 	printf("%zd bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms\n",
 		res - hlen, inet_ntoa(from.sin_addr),
 		ntohs(icmp->un.echo.sequence), ttl, rtt);
+	/* update the statistics (the first reply is always the min) */
+	if (ping->received == 0 || rtt < ping->min)
+		ping->min = rtt;
+	if (rtt > ping->max)
+		ping->max = rtt;
+	ping->sum += rtt;
+	ping->sumsq += rtt * rtt;
+	ping->received++;
 }

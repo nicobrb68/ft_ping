@@ -32,6 +32,7 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [ ] Ligne d'en-tête avec `-v` (elle affiche aussi l'id)
 - [ ] Ligne de réponse : `64 bytes from x.x.x.x: icmp_seq=0 ttl=117 time=12.345 ms`
 - [ ] Statistiques après Ctrl+C (lignes `---`, perte en %, min/avg/max/stddev)
+- [ ] Après Ctrl+C : `^C--- host ping statistics ---` sur la même ligne, ou retour à la ligne avant `---` ?
 - [ ] Hôte qui ne répond pas : statistiques avec 100 % de perte et code de sortie
 
 ## Rythme d'envoi
