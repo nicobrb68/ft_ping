@@ -10,15 +10,19 @@ void	recv_packet(t_ping *ping)
 	struct icmphdr		*icmp;
 	struct iphdr		*ip;
 	int					hlen;		// IP header length in bytes (0 with SOCK_DGRAM)
+	int					ttl;
+	struct timeval		sent;
+	struct timeval		now;
+	double				rtt;
 
 	fromlen = sizeof(from);
 	res = recvfrom(ping->sockfd, buf, sizeof(buf), 0, (struct sockaddr *)&from, &fromlen);
 	if (res == -1)
 	{
-		fprintf(stderr, "ft_ping: receiving packet: %s\n", strerror(errno));
+		if (errno != EAGAIN && errno != EINTR)
+			fprintf(stderr, "ft_ping: receiving packet: %s\n", strerror(errno));
 		return ;
 	}
-	printf("[debug] received %zd bytes from %s\n", res, inet_ntoa(from.sin_addr));	// TEMPORARY: remove later
 
 	/* SOCK_RAW gives the IP header first: skip it (its size is ihl * 4) */
 	hlen = 0;
@@ -35,4 +39,16 @@ void	recv_packet(t_ping *ping)
 		return ;
 	if (ping->raw && ntohs(icmp->un.echo.id) != ping->id)
 		return ;
+
+	ttl = 0;	// unknown with SOCK_DGRAM (no IP header)
+	if (ping->raw)
+		ttl = ip->ttl;
+
+	memcpy(&sent, (char *)icmp + 8, sizeof(sent));
+	gettimeofday(&now, NULL);
+	rtt = (now.tv_sec - sent.tv_sec) * 1000.0
+		+ (now.tv_usec - sent.tv_usec) / 1000.0;
+	printf("%zd bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms\n",
+		res - hlen, inet_ntoa(from.sin_addr),
+		ntohs(icmp->un.echo.sequence), ttl, rtt);
 }

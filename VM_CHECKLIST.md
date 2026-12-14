@@ -34,6 +34,13 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [ ] Statistiques après Ctrl+C (lignes `---`, perte en %, min/avg/max/stddev)
 - [ ] Hôte qui ne répond pas : statistiques avec 100 % de perte et code de sortie
 
+## Rythme d'envoi
+- [ ] **À corriger dans le code** : quand l'hôte ne répond pas, un tour de boucle dure 2 s
+      (1 s d'attente de `recvfrom` + 1 s de `sleep`) au lieu de 1 s.
+      Le vrai ping envoie un paquet **toutes les secondes**, réponse ou pas.
+- [ ] Comparer avec `ping 10.255.255.1` (hôte qui ne répond pas) : un `icmp_seq` par seconde ?
+- [ ] Une réponse qui arrive en retard (après le paquet suivant) est-elle quand même affichée ?
+
 ## Erreurs ICMP et `-v`
 - [ ] `ping --ttl 1 8.8.8.8` : message `Time to live exceeded`
 - [ ] `ping -v --ttl 1 8.8.8.8` : le dump de l'en-tête IP et ICMP
