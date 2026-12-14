@@ -9,6 +9,33 @@ static void	handle_sigint(int sig)
 	g_stop = 1;
 }
 
+/*
+** Listen for replies until 1 second has passed since the request was sent,
+** so a request leaves every second, whether the host answers or not.
+** recvfrom never waits longer than the time left in that second.
+*/
+static void	wait_replies(t_ping *ping)
+{
+	struct timeval	start;
+	struct timeval	now;
+	struct timeval	left;
+	long			waited;	// microseconds since start
+
+	gettimeofday(&start, NULL);
+	while (!g_stop)
+	{
+		gettimeofday(&now, NULL);
+		waited = (now.tv_sec - start.tv_sec) * 1000000
+			+ (now.tv_usec - start.tv_usec);
+		if (waited >= 1000000)
+			return ;
+		left.tv_sec = (1000000 - waited) / 1000000;		// tv_usec must stay
+		left.tv_usec = (1000000 - waited) % 1000000;	// below 1000000
+		setsockopt(ping->sockfd, SOL_SOCKET, SO_RCVTIMEO, &left, sizeof(left));
+		recv_packet(ping);
+	}
+}
+
 int	main(int argc, char **argv)
 {
 	t_ping	ping;
@@ -23,9 +50,8 @@ int	main(int argc, char **argv)
 	while (!g_stop)
 	{
 		send_packet(&ping);
-		recv_packet(&ping);
+		wait_replies(&ping);
 		ping.seq++;
-		sleep(1);
 	}
 	print_stats(&ping);
 	close(ping.sockfd);

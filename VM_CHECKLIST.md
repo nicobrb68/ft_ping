@@ -36,9 +36,8 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [ ] Hôte qui ne répond pas : statistiques avec 100 % de perte et code de sortie
 
 ## Rythme d'envoi
-- [ ] **À corriger dans le code** : quand l'hôte ne répond pas, un tour de boucle dure 2 s
-      (1 s d'attente de `recvfrom` + 1 s de `sleep`) au lieu de 1 s.
-      Le vrai ping envoie un paquet **toutes les secondes**, réponse ou pas.
+- [x] ~~Un tour de boucle durait 2 s quand l'hôte ne répond pas~~ : corrigé, un envoi par seconde
+      (`wait_replies` dans `main.c`). Reste une petite dérive de ~10-20 ms par seconde.
 - [ ] Comparer avec `ping 10.255.255.1` (hôte qui ne répond pas) : un `icmp_seq` par seconde ?
 - [ ] Une réponse qui arrive en retard (après le paquet suivant) est-elle quand même affichée ?
 
