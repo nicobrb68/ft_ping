@@ -11,7 +11,7 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] Tout tester **en root** (le raw socket en a besoin)
 
 ## Parsing des arguments
-- [ ] `ping '-?'` : copier le texte d'aide exact dans `src/parse.c` (il est provisoire)
+- [x] `ping '-?'` : texte d'aide exact copié dans `src/parse.c` (avec `Usage: ft_ping`)
 - [x] `ping` : message `missing host operand` et code de sortie 64 (identique)
 - [x] `ping -x 8.8.8.8` : message `invalid option -- 'x'` et code 64 (identique)
 - [x] `ping --foo 8.8.8.8` : message `unrecognized option '--foo'` et code 64 (identique)
