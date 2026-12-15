@@ -5,7 +5,8 @@ A re-implementation of the `ping` command in C, using the **inetutils-2.0** `pin
 
 > **Status: work in progress.** Done: parsing, DNS resolution, socket, one echo request per
 > second, reply lines with the round-trip time, Ctrl+C and statistics.
-> Still to do: ICMP errors (TTL exceeded, unreachable) and their `-v` dump, then the comparison
+> ICMP errors (TTL exceeded, unreachable) are reported, not yet tested as root.
+> Still to do: the `-v` dump of ICMP errors, then the comparison
 > with inetutils in the VM (help text, messages, exit codes).
 
 Example:
@@ -58,8 +59,8 @@ ft_ping [OPTION...] HOST
 
 | Code | When |
 |---|---|
-| `0` | success, or `-?` |
-| `1` | unknown host, or the socket cannot be opened |
+| `0` | at least one reply received, or `-?` |
+| `1` | no reply at all, unknown host, or the socket cannot be opened |
 | `64` | usage error: invalid option, missing host (`EX_USAGE`) |
 
 ---
@@ -77,6 +78,7 @@ main
  │   ├─ send_packet   build + send one echo request              send.c, packet.c
  │   ├─ wait_replies  listen until 1 s has passed since sending  main.c
  │   │   └─ recv_packet  receive, check, print, update stats     recv.c
+ │   │       └─ is_our_error  an ICMP error about our packet?    recv.c
  │   └─ seq++
  ├─ print_stats       loss, min/avg/max/stddev                   stats.c
  └─ close the socket
@@ -96,7 +98,7 @@ pointer to every function.
 | `src/socket.c` | socket creation (raw, or datagram fallback) |
 | `src/packet.c` | echo request building and checksum |
 | `src/send.c` | sending with `sendto` |
-| `src/recv.c` | receiving with `recvfrom`, checking the reply, printing the line, updating the stats |
+| `src/recv.c` | receiving with `recvfrom`, checking the reply, printing the line, updating the stats, ICMP errors |
 | `src/stats.c` | the statistics printed at the end |
 
 ---
@@ -234,6 +236,39 @@ the socket.
 - `sig_atomic_t`: written in one go, even if the signal arrives in the middle.
 - If the signal interrupts `recvfrom`, it returns -1 with `errno == EINTR`: not an error either.
 
+### ICMP errors
+
+When our packet can't reach the host, a **router** on the way answers with an ICMP error instead:
+
+| Type | Name | When |
+|---|---|---|
+| 11 `ICMP_TIME_EXCEEDED` | Time Exceeded | the TTL reached 0 on the way |
+| 3 `ICMP_DEST_UNREACH` | Destination Unreachable | the router can't reach the destination (the `code` says why) |
+
+Like a letter "returned to sender" with a photocopy of the envelope, the error **carries a copy of
+the start of our packet**: our IP header + the first 8 bytes of our ICMP (type, code, checksum, id,
+sequence). That copy tells which ping it is about. With a raw socket, `buf` holds:
+
+```
+ 0 - 19   IP header of the router's message
+20 - 27   ICMP error: type 11, code 0, checksum, 4 unused bytes   <- icmp
+28 - 47   copy of OUR IP header                                    <- (char *)icmp + 8
+48 - 55   copy of OUR ICMP: type 8, code, checksum, id, seq        <- + inner ihl * 4
+```
+
+`is_our_error` goes down to that copy and checks: echo request (type 8) and our identifier.
+It checks the length first (`8 + 20 + 8`, then again with the real size of the copied IP header):
+a short or broken message must never make us read past what was received.
+
+The line shows the **router** (`from`), not the target, and the text of the error:
+
+```
+36 bytes from 192.168.1.1: Time to live exceeded
+```
+
+An error is not a reply: no time, and it is not counted as received.
+Errors only reach a raw socket: with the datagram fallback, the kernel keeps them.
+
 ### Statistics
 
 During the loop we only keep counters and running sums, never the list of all the times:
@@ -286,5 +321,8 @@ The reference is the **inetutils** `ping`, not the `iputils` one installed by de
 - **What if the host never answers?** `recvfrom` has a timeout (the time left in the current second),
   so one request still leaves every second and Ctrl+C is never blocked.
 - **How is the standard deviation computed?** `sqrt(mean of the squares - square of the mean)`.
+- **How do you know an ICMP error is about your ping?** It carries a copy of our IP header + the first
+  8 bytes of our ICMP: we check that copy is an echo request with our identifier.
+- **Why check the length before reading the copy?** A short message would make us read past the data received.
 - **What is the TTL?** A counter decremented by each router; at 0 the packet is dropped and an ICMP
   *Time Exceeded* is sent back. `--ttl 1` forces this error (useful to test `-v`).

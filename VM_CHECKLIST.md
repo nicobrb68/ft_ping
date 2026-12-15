@@ -4,41 +4,44 @@ Le but : comparer `ft_ping` avec le vrai `ping` d'inetutils, au caractère près
 Pour chaque test, lancer les deux commandes et comparer la sortie et le code de sortie (`echo $?`).
 
 ## Mise en place
-- [ ] Installer : `apt install build-essential valgrind inetutils-ping`
-- [ ] `ping -V` : noter la version (le sujet demande la 2.0)
-- [ ] Tout tester **en root** (le raw socket en a besoin)
+- [x] Installer : `apt install build-essential valgrind inetutils-ping`
+- [x] `ping -V` : Debian 13 fournit inetutils **2.6** (le sujet demande la 2.0)
+- [ ] À la fin : compiler inetutils-2.0 depuis les sources GNU dans la VM (sans l'installer)
+      et refaire les comparaisons avec son binaire `ping/ping`, pour repérer les écarts 2.0 / 2.6
+- [x] Tout tester **en root** (le raw socket en a besoin)
 
 ## Parsing des arguments
 - [ ] `ping '-?'` : copier le texte d'aide exact dans `src/parse.c` (il est provisoire)
-- [ ] `ping` : message `missing host operand` et code de sortie (on a mis 64)
-- [ ] `ping -x 8.8.8.8` : message `invalid option -- 'x'` et code (on a mis 64)
-- [ ] `ping --foo 8.8.8.8` : message `unrecognized option '--foo'` et code (on a mis 64)
-- [ ] Ligne `Try ...` : guillemets `'ping --help'` ou `` `ping --help' `` ?
-- [ ] Début des messages d'erreur : `ping:` ou le nom du programme lancé ?
+- [x] `ping` : message `missing host operand` et code de sortie 64 (identique)
+- [x] `ping -x 8.8.8.8` : message `invalid option -- 'x'` et code 64 (identique)
+- [x] `ping --foo 8.8.8.8` : message `unrecognized option '--foo'` et code 64 (identique)
+- [x] Ligne `Try ...` : guillemets droits `'ping --help'` (identique)
+- [x] Début des messages d'erreur : le nom du programme (`ping:` pour ping, donc `ft_ping:` pour nous)
 
 ## Résolution DNS
-- [ ] `ping nexistepas.xyz` : message `unknown host` et code (on a mis 1)
+- [x] `ping nexistepas.xyz` : message `unknown host` et code 1 (identique)
 
 ## Socket
 - [ ] Lancer `ping 8.8.8.8` sans être root : noter le message d'erreur exact (on a mis `ft_ping: socket: ...`)
-- [ ] En root, vérifier que `ft_ping` utilise bien le `SOCK_RAW` (et pas le `SOCK_DGRAM` de secours)
+- [x] En root, vérifier que `ft_ping` utilise bien le `SOCK_RAW` (et pas le `SOCK_DGRAM` de secours)
 
 ## Envoi
 - [ ] Message exact quand l'envoi échoue (on a mis `ft_ping: sending packet: ...`).
       Pour provoquer l'erreur : couper le réseau de la VM pendant que ping tourne
 
 ## Affichage
-- [ ] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`
-- [ ] Ligne d'en-tête avec `-v` (elle affiche aussi l'id)
-- [ ] Ligne de réponse : `64 bytes from x.x.x.x: icmp_seq=0 ttl=117 time=12.345 ms`
-- [ ] Statistiques après Ctrl+C (lignes `---`, perte en %, min/avg/max/stddev)
-- [ ] Après Ctrl+C : `^C--- host ping statistics ---` sur la même ligne, ou retour à la ligne avant `---` ?
-- [ ] Hôte qui ne répond pas : statistiques avec 100 % de perte et code de sortie
+- [x] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`
+- [x] Ligne d'en-tête avec `-v` : `, id 0x0940 = 2368` (identique)
+- [x] Ligne de réponse : `64 bytes from x.x.x.x: icmp_seq=0 ttl=117 time=12.345 ms`
+- [x] Statistiques après Ctrl+C (lignes `---`, perte en %, min/avg/max/stddev)
+- [x] Après Ctrl+C : `^C--- host ping statistics ---` sur la même ligne (vérifié, identique)
+- [x] Hôte qui ne répond pas : statistiques avec 100 % de perte (identique)
+- [x] Code de sortie après Ctrl+C : 0 avec au moins une réponse, 1 sans aucune réponse (corrigé dans `main.c`)
 
 ## Rythme d'envoi
 - [x] ~~Un tour de boucle durait 2 s quand l'hôte ne répond pas~~ : corrigé, un envoi par seconde
       (`wait_replies` dans `main.c`). Reste une petite dérive de ~10-20 ms par seconde.
-- [ ] Comparer avec `ping 10.255.255.1` (hôte qui ne répond pas) : un `icmp_seq` par seconde ?
+- [x] `ping 10.255.255.1` : 4 paquets en 3,5 s des deux côtés, même affichage (identique)
 - [ ] Une réponse qui arrive en retard (après le paquet suivant) est-elle quand même affichée ?
 
 ## Erreurs ICMP et `-v`

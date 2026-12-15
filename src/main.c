@@ -58,5 +58,7 @@ int	main(int argc, char **argv)
 	}
 	print_stats(&ping);
 	close(ping.sockfd);
+	if (ping.received == 0)
+		return (1);	// no reply at all: failure, like inetutils
 	return (0);
 }
