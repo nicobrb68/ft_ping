@@ -31,7 +31,9 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 ## Envoi
 - [x] Envoi raté : sources 2.0 (ping.c:520) `error (EXIT_FAILURE, errno, "sending packet")`
       -> message + exit 1 tout de suite, sans stats. ft_ping corrigé pareil
-- [ ] Comparer `ping 255.255.255.255` et `./ft_ping 255.255.255.255` (envoi refusé sans SO_BROADCAST ?)
+- [x] `ping 255.255.255.255` : inetutils active SO_BROADCAST, envoie et reçoit `Destination Net Unreachable`
+      (ft_ping disait `Permission denied` : corrigé dans socket.c)
+- [ ] Revérifier `ft_ping 255.255.255.255` dans la VM après le correctif
 
 ## Affichage
 - [x] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`

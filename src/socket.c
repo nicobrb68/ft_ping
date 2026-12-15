@@ -4,6 +4,7 @@
 void	create_socket(t_ping *ping)
 {
 	int	res;
+	int	on;
 
 	ping->raw = 1;
 	res = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);	// needs root
@@ -18,6 +19,13 @@ void	create_socket(t_ping *ping)
 		exit(1);
 	}
 	ping->sockfd = res;
+	/* allow broadcast addresses (255.255.255.255), like inetutils */
+	on = 1;
+	if (setsockopt(res, SOL_SOCKET, SO_BROADCAST, &on, sizeof(on)) == -1)
+	{
+		fprintf(stderr, "ft_ping: setsockopt: %s\n", strerror(errno));
+		exit(1);
+	}
 	/* the TTL is in the IP header: ask the kernel to put our value there */
 	if (ping->ttl > 0
 		&& setsockopt(res, IPPROTO_IP, IP_TTL, &ping->ttl, sizeof(ping->ttl)) == -1)
