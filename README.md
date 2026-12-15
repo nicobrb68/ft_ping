@@ -4,7 +4,7 @@ A re-implementation of the `ping` command in C, using the **inetutils-2.0** `pin
 42 school project, *system & network* branch.
 
 > **Status: done.** Mandatory part (`-v`, `-?`) and the `--ttl` bonus. Compared as root in a
-> Debian VM with inetutils 2.0 built from the GNU sources: help text, error messages, exit codes,
+> Debian VM with the inetutils 2.0 `ping` (built for testing): help text, error messages, exit codes,
 > reply lines, statistics, ICMP errors and their `-v` dump are identical.
 
 Example:
@@ -59,7 +59,7 @@ ft_ping [OPTION...] HOST
 | Code | When |
 |---|---|
 | `0` | at least one reply received, or `-?` |
-| `1` | no reply at all, unknown host, socket error, sending failed, invalid `--ttl` value |
+| `1` | no reply at all, unknown host, no right to open the socket, sending failed, invalid `--ttl` value |
 | `64` | usage error: invalid option, missing host (`EX_USAGE`) |
 
 ---
@@ -198,7 +198,7 @@ The subject forbids **reverse** DNS on the replies: the reply lines show the IP,
 ### `static` functions
 
 A function used only in its own file is `static` (`checksum`, `print_help`, `usage_error`,
-`is_long_option`, `parse_ttl`, `is_our_error`, `print_error_text`, `print_dump`, `approx_sqrt`). Functions called from other files have their prototype in `ft_ping.h`.
+`is_long_option`, `parse_ttl`, `is_our_error`, `unreach_text`, `print_error_text`, `print_dump`). Functions called from other files have their prototype in `ft_ping.h`.
 
 ### Round-trip time
 
@@ -286,10 +286,10 @@ routers send back more than the 8 bytes required).
 An error is not a reply: no time, and it is not counted as received.
 Errors only reach a raw socket: with the datagram fallback, the kernel keeps them.
 
-The texts come from a table copied from inetutils (`ping_echo.c`): one line per type and code
-(`Destination Net Unreachable`, `Host Unknown`, `Packet Filtered`, `Time to live exceeded`...).
-`sizeof(g_errors) / sizeof(g_errors[0])` gives the number of lines. A code missing from the table
-gives `Dest Unreachable, Unknown Code: N` (or `Time exceeded, ...`).
+The text depends on the type and the code: `unreach_text` picks it with a `switch` on the code
+(`Destination Net Unreachable`, `Host Unknown`, `Packet Filtered`...), Time Exceeded has two codes
+(`Time to live exceeded`, `Frag reassembly time exceeded`). An unknown code gives
+`Dest Unreachable, Unknown Code: N` (or `Time exceeded, Unknown Code: N`).
 
 #### `-v`: the dump
 
@@ -345,11 +345,11 @@ During the loop we only keep counters and running sums, never the list of all th
 `total` = received + duplicates (duplicates count for the times, see above).
 
 - The standard deviation tells how regular the times are (close to 0: all nearly the same).
-- The square root is `approx_sqrt`, a copy of inetutils' `nsqrt` (Newton's method): start from
-  `a / 2`, then `x = (x + a / x) / 2` until two steps differ by less than 0.0005. Below a variance
-  of 0.0005 it returns 0, so very regular times show a stddev of `0.000`, like inetutils
-  (the real `sqrt` would give e.g. 0.001). It also handles a tiny negative variance (rounding): 0.
-- No `<math.h>` and no `-lm` needed.
+- The system ping shows `0.000` when the times are very regular: below a variance of 0.0005 we
+  show 0 too (`sqrt` alone would give e.g. 0.015). This also covers a tiny negative variance caused
+  by floating point rounding (`sqrt` of it would give `-nan`).
+- `sqrt` needs `<math.h>` and `-lm` when linking.
+- The evaluation ignores the `round-trip` line anyway.
 - With no reply, there is no `round-trip` line (and no division by 0).
 
 ---
@@ -377,7 +377,7 @@ Quote `'-?'`: otherwise the shell may expand `?` as a file pattern.
 
 The reference is the **inetutils** `ping`, not the `iputils` one installed by default on Ubuntu/Debian
 (`ping -V` tells which one). Install it in the VM with `apt install inetutils-ping` (2.6 on Debian 13). The subject asks for 2.0:
-build it from the GNU sources without installing it:
+build it without installing it, only to compare the outputs:
 
 ```sh
 wget https://ftp.gnu.org/gnu/inetutils/inetutils-2.0.tar.xz && tar xf inetutils-2.0.tar.xz
@@ -409,5 +409,9 @@ rights, not of code (`chmod u+s` on a copy of `ft_ping` gives the same output).
   *Time Exceeded* is sent back. `--ttl 1` forces this error (useful to test `-v`).
 - **How is `--ttl` applied?** `setsockopt(IPPROTO_IP, IP_TTL)`: the kernel writes it in the IP header.
 - **What is a duplicate?** A second reply with the same sequence number: ` (DUP!)`, not counted as received.
-- **Why not `sqrt`?** inetutils uses its own approximation (`nsqrt`); copying it gives the same stddev.
+- **Why is the stddev sometimes 0.000?** The system ping shows 0 for a very small variance; we do the same.
+- **Only one global?** Yes, `g_stop` (the signal handler can't receive anything else). The help text
+  and the other constants are local to the function that uses them.
+- **What if you are not root?** Raw socket refused -> unprivileged ICMP socket. If that is refused too:
+  `Lacking privilege for icmp socket.` and exit 1.
 - **What if `sendto` fails?** Message `sending packet: ...` and exit 1 right away, like inetutils.

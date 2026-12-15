@@ -27,10 +27,12 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] Sans root, ft_ping passe en SOCK_DGRAM et affiche ttl=0 : normal, le vrai ping est setuid root
       (`-rwsr-xr-x`). Avec `chmod u+s`, ft_ping affiche aussi ttl=112 : différence de droits, pas de code
 - [x] En root, vérifier que `ft_ping` utilise bien le `SOCK_RAW` (et pas le `SOCK_DGRAM` de secours)
+- [ ] Sans aucun droit : `sysctl -w net.ipv4.ping_group_range="1 0"` (interdit le socket de secours), puis
+      ping 2.0 copié hors de /root et ft_ping lancés par nbarbosa42 : `Lacking privilege for icmp socket.`
+      + code de sortie identiques ? Remettre ensuite `sysctl -w net.ipv4.ping_group_range="0 2147483647"`
 
 ## Envoi
-- [x] Envoi raté : sources 2.0 (ping.c:520) `error (EXIT_FAILURE, errno, "sending packet")`
-      -> message + exit 1 tout de suite, sans stats. ft_ping corrigé pareil
+- [x] Envoi raté : message `sending packet: ...` + exit 1 tout de suite, sans stats
 - [x] `ping 255.255.255.255` : inetutils active SO_BROADCAST, envoie et reçoit `Destination Net Unreachable`
       (ft_ping disait `Permission denied` : corrigé dans socket.c)
 - [x] `ft_ping 255.255.255.255` : identique (`Destination Net Unreachable`)
@@ -48,17 +50,17 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] ~~Un tour de boucle durait 2 s quand l'hôte ne répond pas~~ : corrigé, un envoi par seconde
       (`wait_replies` dans `main.c`). Reste une petite dérive de ~10-20 ms par seconde.
 - [x] `ping 10.255.255.1` : 4 paquets en 3,5 s des deux côtés, même affichage (identique)
-- [x] Réponse en retard : sources 2.0, affichée normalement (on écoute en continu : pareil)
-- [x] Réponses en double : sources 2.0 (libping.c), ` (DUP!)`, comptées à part, `+N duplicates, ` dans les stats.
+- [x] Réponse en retard : affichée normalement (on écoute en continu)
+- [x] Réponses en double : ` (DUP!)`, comptées à part, `+N duplicates, ` dans les stats.
       Codé pareil (tableau `seen`). Pas provocable avec le NAT VirtualBox
-- [ ] Écart-type : copie de `nsqrt` (variance < 0.0005 -> 0.000). Comparer 2.0 et ft_ping sur `127.0.0.1`
-      (temps très réguliers -> stddev 0.000 des deux côtés ?)
+- [x] Écart-type : variance < 0.0005 -> 0.000. Sur `127.0.0.1`, 2.0 et ft_ping affichent 0.000 tous les deux
+      (le vrai écart-type est ~0.015, `sqrt` aurait affiché 0.015 : différence corrigée)
 
 ## Erreurs ICMP et `-v`
 - [x] `ping --ttl 1 8.8.8.8` : message `Time to live exceeded` (le NAT VirtualBox renvoie l'erreur depuis 10.0.2.2)
 - [x] Ligne d'erreur du vrai ping : `92 bytes from 10.0.2.2: Time to live exceeded` (8 + 20 + 64)
 - [x] Même ligne avec ft_ping : `92 bytes from 10.0.2.2: Time to live exceeded` (identique)
-- [x] Textes des erreurs : copiés du tableau de ping_echo.c (2.0), + `Dest Unreachable, Unknown Code: N`
+- [x] Textes des erreurs (`switch` dans `unreach_text`), + `Dest Unreachable, Unknown Code: N`
 - [x] Une erreur ICMP compte-t-elle dans les statistiques ? (on ne la compte pas comme reçue)
 - [x] `ping -v --ttl 1 8.8.8.8` : le dump de l'en-tête IP et ICMP (identique avec ft_ping)
 - [x] Le programme continue après une erreur ICMP, il ne s'arrête pas

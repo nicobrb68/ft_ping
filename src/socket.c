@@ -15,7 +15,11 @@ void	create_socket(t_ping *ping)
 	}
 	if (res == -1)
 	{
-		fprintf(stderr, "ft_ping: socket: %s\n", strerror(errno));
+		/* not root and the unprivileged socket is not allowed either */
+		if (errno == EPERM || errno == EACCES || errno == EPROTONOSUPPORT)
+			fprintf(stderr, "ft_ping: Lacking privilege for icmp socket.\n");
+		else
+			fprintf(stderr, "ft_ping: %s\n", strerror(errno));
 		exit(1);
 	}
 	ping->sockfd = res;

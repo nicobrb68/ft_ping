@@ -1,30 +1,5 @@
 #include "ft_ping.h"
 
-/*
-** Square root, the way inetutils computes it (Newton's method):
-** it stops at a precision of prec, and returns 0 below prec
-*/
-static double	approx_sqrt(double a, double prec)
-{
-	double	x0;
-	double	x1;
-	double	diff;
-
-	if (a < prec)
-		return (0);
-	x1 = a / 2;
-	do
-	{
-		x0 = x1;
-		x1 = (x0 + a / x0) / 2;		// each step gets closer to the root
-		diff = x1 - x0;
-		if (diff < 0)
-			diff = -diff;
-	}
-	while (diff > prec);
-	return (x1);
-}
-
 /* Summary printed when ping stops */
 void	print_stats(t_ping *ping)
 {
@@ -32,6 +7,7 @@ void	print_stats(t_ping *ping)
 	int		total;		// every reply, duplicates included
 	double	avg;
 	double	variance;
+	double	stddev;
 
 	loss = 0;
 	if (ping->transmitted > 0)
@@ -49,7 +25,10 @@ void	print_stats(t_ping *ping)
 		total = ping->received + ping->duplicates;
 		avg = ping->sum / total;
 		variance = ping->sumsq / total - avg * avg;
+		stddev = 0;		// a tiny variance is shown as 0, like the system ping
+		if (variance >= 0.0005)
+			stddev = sqrt(variance);
 		printf("round-trip min/avg/max/stddev = %.3f/%.3f/%.3f/%.3f ms\n",
-			ping->min, avg, ping->max, approx_sqrt(variance, 0.0005));
+			ping->min, avg, ping->max, stddev);
 	}
 }
