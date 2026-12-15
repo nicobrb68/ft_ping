@@ -3,11 +3,9 @@
 A re-implementation of the `ping` command in C, using the **inetutils-2.0** `ping` as reference.
 42 school project, *system & network* branch.
 
-> **Status: work in progress.** Done: parsing, DNS resolution, socket, one echo request per
-> second, reply lines with the round-trip time, Ctrl+C and statistics.
-> ICMP errors (TTL exceeded, unreachable) are reported, not yet tested as root.
-> Still to do: the `-v` dump of ICMP errors, then the comparison
-> with inetutils in the VM (help text, messages, exit codes).
+> **Status: done.** Mandatory part (`-v`, `-?`) and the `--ttl` bonus. Compared as root in a
+> Debian VM with inetutils 2.0 built from the GNU sources: help text, error messages, exit codes,
+> reply lines, statistics, ICMP errors and their `-v` dump are identical.
 
 Example:
 
@@ -50,8 +48,9 @@ ft_ping [OPTION...] HOST
 
 | Option | Meaning |
 |---|---|
-| `-v`, `--verbose` | verbose output: the header line also shows our identifier (`id 0x1234 = 4660`); ICMP errors in detail (to do) |
+| `-v`, `--verbose` | verbose output: the header line also shows our identifier (`id 0x1234 = 4660`), and each ICMP error is followed by a dump of the packet it is about |
 | `-?`, `--help` | print the help and exit |
+| `--ttl=N`, `--ttl N` | bonus: send the packets with a TTL of N (1 to 255) |
 
 `HOST` is an IPv4 address (`8.8.8.8`) or a hostname (`google.com`).
 
@@ -60,7 +59,7 @@ ft_ping [OPTION...] HOST
 | Code | When |
 |---|---|
 | `0` | at least one reply received, or `-?` |
-| `1` | no reply at all, unknown host, or the socket cannot be opened |
+| `1` | no reply at all, unknown host, socket error, sending failed, invalid `--ttl` value |
 | `64` | usage error: invalid option, missing host (`EX_USAGE`) |
 
 ---
@@ -78,7 +77,8 @@ main
  │   ├─ send_packet   build + send one echo request              send.c, packet.c
  │   ├─ wait_replies  listen until 1 s has passed since sending  main.c
  │   │   └─ recv_packet  receive, check, print, update stats     recv.c
- │   │       └─ is_our_error  an ICMP error about our packet?    recv.c
+ │   │       ├─ is_our_error  an ICMP error about our packet?    recv.c
+ │   │       └─ print_dump    -v: show the packet of that error   recv.c
  │   └─ seq++
  ├─ print_stats       loss, min/avg/max/stddev                   stats.c
  └─ close the socket
@@ -95,10 +95,10 @@ pointer to every function.
 | `src/main.c` | the order of the steps, the main loop, Ctrl+C, `wait_replies` |
 | `src/parse.c` | command line parsing, help, usage errors |
 | `src/resolve.c` | DNS resolution with `getaddrinfo` |
-| `src/socket.c` | socket creation (raw, or datagram fallback) |
+| `src/socket.c` | socket creation (raw, or datagram fallback), `--ttl`, broadcast |
 | `src/packet.c` | echo request building and checksum |
-| `src/send.c` | sending with `sendto` |
-| `src/recv.c` | receiving with `recvfrom`, checking the reply, printing the line, updating the stats, ICMP errors |
+| `src/send.c` | sending with `sendto` (stops the program if it fails, like inetutils) |
+| `src/recv.c` | receiving with `recvfrom`, checking the reply, printing the line, duplicates, updating the stats, ICMP errors and their `-v` dump |
 | `src/stats.c` | the statistics printed at the end |
 
 ---
@@ -198,7 +198,7 @@ The subject forbids **reverse** DNS on the replies: the reply lines show the IP,
 ### `static` functions
 
 A function used only in its own file is `static` (`checksum`, `print_help`, `usage_error`,
-`is_long_option`). Functions called from other files have their prototype in `ft_ping.h`.
+`is_long_option`, `parse_ttl`, `is_our_error`, `print_error_text`, `print_dump`, `approx_sqrt`). Functions called from other files have their prototype in `ft_ping.h`.
 
 ### Round-trip time
 
@@ -212,6 +212,20 @@ rtt = (now.tv_sec - sent.tv_sec) * 1000.0 + (now.tv_usec - sent.tv_usec) / 1000.
 - The `(char *)` cast matters: `icmp + 8` would move 8 whole `struct icmphdr` (64 bytes), not 8 bytes.
 - `1000.0` (not `1000`) forces a floating point division, to keep the decimals (`%.3f`).
 - Nothing has to be remembered per packet, and a late reply still gets its right time.
+
+### Late replies and duplicates
+
+We listen all the time, so a reply that arrives after the next request is still printed, like in
+inetutils.
+
+A reply can also arrive **twice** (a network that copies packets, a broadcast address...).
+Like inetutils, `t_ping.seen` remembers which sequence numbers already got a reply
+(`seen[seq % SEEN_SIZE]`, 1024 entries, cleared when the request is sent). A second reply:
+
+- gets ` (DUP!)` at the end of its line,
+- is counted in `duplicates`, not in `received` (so the loss stays right),
+- still counts for the times (min/avg/max/stddev),
+- adds `+N duplicates, ` to the statistics line.
 
 ### One request per second: `wait_replies`
 
@@ -263,11 +277,59 @@ a short or broken message must never make us read past what was received.
 The line shows the **router** (`from`), not the target, and the text of the error:
 
 ```
-36 bytes from 192.168.1.1: Time to live exceeded
+92 bytes from 10.0.2.2: Time to live exceeded
 ```
+
+92 = 8 (ICMP error header) + 20 (copy of our IP header) + 64 (copy of our whole packet: many
+routers send back more than the 8 bytes required).
 
 An error is not a reply: no time, and it is not counted as received.
 Errors only reach a raw socket: with the datagram fallback, the kernel keeps them.
+
+The texts come from a table copied from inetutils (`ping_echo.c`): one line per type and code
+(`Destination Net Unreachable`, `Host Unknown`, `Packet Filtered`, `Time to live exceeded`...).
+`sizeof(g_errors) / sizeof(g_errors[0])` gives the number of lines. A code missing from the table
+gives `Dest Unreachable, Unknown Code: N` (or `Time exceeded, ...`).
+
+#### `-v`: the dump
+
+With `-v`, `print_dump` shows the copy of our packet found in the error, in the inetutils format:
+
+```
+IP Hdr Dump:
+ 4500 0054 5a59 4000 0101 0332 0a00 020f 0808 0808
+Vr HL TOS  Len   ID Flg  off TTL Pro  cks      Src	Dst	Data
+ 4  5  00 0054 5a59   2 0000  01  01 0332 10.0.2.15  8.8.8.8
+ICMP: type 8, code 0, size 64, id 0x0a79, seq 0x0000
+```
+
+- First line: the 20 bytes of the IP header in hex, two by two.
+- Then field by field: version 4, header length 5 (x 4 = 20 bytes), total length 0x54 = 84, ...
+- `frag_off` holds two things in 16 bits: 3 bits of flags (`2` = Don't Fragment, `& 0xe000 >> 13`)
+  and 13 bits of offset (`& 0x1fff`).
+- TTL `01`: our `--ttl 1`, which reached 0 at the first router.
+- The last line is our ICMP header: echo request (8), our id, our sequence.
+
+### `--ttl` (bonus)
+
+Each router decrements the TTL of the IP header; at 0 it drops the packet and sends back
+*Time Exceeded*. We don't build the IP header, the kernel does: `setsockopt(fd, IPPROTO_IP, IP_TTL, ...)`
+asks it to use our value.
+
+`parse_ttl` reads the value with `strtol`, which also says where it stopped (`end`): `"12a"` stops
+on `"a"`, so it is invalid (`atoi` would silently give 12). Errors, same as inetutils:
+
+| Input | Message | Exit |
+|---|---|---|
+| `--ttl=0` | `option value too small: 0` | 1 |
+| `--ttl=300` | `option value too big: 300` | 1 |
+| `--ttl=12a` | ``invalid value (`12a' near `a')`` | 1 |
+| `--ttl` | `option '--ttl' requires an argument` + `Try ...` | 64 |
+
+### Broadcast
+
+inetutils turns on `SO_BROADCAST`, so `ping 255.255.255.255` is sent. Without it, the kernel
+refuses (`sending packet: Permission denied`). We do the same in `create_socket`.
 
 ### Statistics
 
@@ -278,13 +340,17 @@ During the loop we only keep counters and running sums, never the list of all th
 | `transmitted`, `received` | `loss = (transmitted - received) * 100 / transmitted` (integer %, like inetutils) |
 | `min`, `max` | updated at each reply; the first reply is always the min |
 | `sum` | `avg = sum / received` |
-| `sumsq` (sum of `rtt * rtt`) | `stddev = sqrt(sumsq / received - avg * avg)` |
+| `sumsq` (sum of `rtt * rtt`) | `stddev = sqrt(sumsq / total - avg * avg)` |
+
+`total` = received + duplicates (duplicates count for the times, see above).
 
 - The standard deviation tells how regular the times are (close to 0: all nearly the same).
-- Floating point rounding can make the variance a tiny negative number, and `sqrt` of it gives
-  `-nan`: it is set back to 0.
+- The square root is `approx_sqrt`, a copy of inetutils' `nsqrt` (Newton's method): start from
+  `a / 2`, then `x = (x + a / x) / 2` until two steps differ by less than 0.0005. Below a variance
+  of 0.0005 it returns 0, so very regular times show a stddev of `0.000`, like inetutils
+  (the real `sqrt` would give e.g. 0.001). It also handles a tiny negative variance (rounding): 0.
+- No `<math.h>` and no `-lm` needed.
 - With no reply, there is no `round-trip` line (and no division by 0).
-- `sqrt` needs `<math.h>` and `-lm` when linking.
 
 ---
 
@@ -299,6 +365,10 @@ During the loop we only keep counters and running sums, never the list of all th
 ./ft_ping 8.8.8.8            # Ctrl+C after a few lines: statistics
 ./ft_ping -v google.com     # header line with ", id 0x... = ..."
 ./ft_ping 10.255.255.1      # host that never answers: 100% packet loss, still 1 request/second
+./ft_ping --ttl 1 8.8.8.8   # "Time to live exceeded" from the first router
+./ft_ping -v --ttl 1 8.8.8.8  # the same, with the dump
+./ft_ping --ttl=300 x       # option value too big: 300, exit 1
+./ft_ping 255.255.255.255   # broadcast: sent (in the VM: Destination Net Unreachable)
 echo $?                     # exit code of the last command
 valgrind --leak-check=full ./ft_ping 8.8.8.8
 ```
@@ -306,7 +376,18 @@ valgrind --leak-check=full ./ft_ping 8.8.8.8
 Quote `'-?'`: otherwise the shell may expand `?` as a file pattern.
 
 The reference is the **inetutils** `ping`, not the `iputils` one installed by default on Ubuntu/Debian
-(`ping -V` tells which one). Install it in the VM with `apt install inetutils-ping`.
+(`ping -V` tells which one). Install it in the VM with `apt install inetutils-ping` (2.6 on Debian 13). The subject asks for 2.0:
+build it from the GNU sources without installing it:
+
+```sh
+wget https://ftp.gnu.org/gnu/inetutils/inetutils-2.0.tar.xz && tar xf inetutils-2.0.tar.xz
+cd inetutils-2.0 && ./configure --disable-servers --disable-clients --enable-ping && make
+./ping/ping 8.8.8.8        # as root
+```
+
+Without root, the Debian `ping` still works: it is **setuid root** (`-rwsr-xr-x`), it always runs
+with root's rights. `ft_ping` falls back to the datagram socket and shows `ttl=0`: a difference of
+rights, not of code (`chmod u+s` on a copy of `ft_ping` gives the same output).
 
 ## Likely evaluation questions
 
@@ -326,3 +407,7 @@ The reference is the **inetutils** `ping`, not the `iputils` one installed by de
 - **Why check the length before reading the copy?** A short message would make us read past the data received.
 - **What is the TTL?** A counter decremented by each router; at 0 the packet is dropped and an ICMP
   *Time Exceeded* is sent back. `--ttl 1` forces this error (useful to test `-v`).
+- **How is `--ttl` applied?** `setsockopt(IPPROTO_IP, IP_TTL)`: the kernel writes it in the IP header.
+- **What is a duplicate?** A second reply with the same sequence number: ` (DUP!)`, not counted as received.
+- **Why not `sqrt`?** inetutils uses its own approximation (`nsqrt`); copying it gives the same stddev.
+- **What if `sendto` fails?** Message `sending packet: ...` and exit 1 right away, like inetutils.

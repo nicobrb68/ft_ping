@@ -115,6 +115,8 @@ void	recv_packet(t_ping *ping)
 	struct timeval		sent;
 	struct timeval		now;
 	double				rtt;
+	int					seq;
+	int					dup;		// 1 if this sequence already had a reply
 
 	fromlen = sizeof(from);
 	res = recvfrom(ping->sockfd, buf, sizeof(buf), 0, (struct sockaddr *)&from, &fromlen);
@@ -162,15 +164,22 @@ void	recv_packet(t_ping *ping)
 	gettimeofday(&now, NULL);
 	rtt = (now.tv_sec - sent.tv_sec) * 1000.0
 		+ (now.tv_usec - sent.tv_usec) / 1000.0;
-	printf("%zd bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms\n",
-		res - hlen, inet_ntoa(from.sin_addr),
-		ntohs(icmp->un.echo.sequence), ttl, rtt);
-	/* update the statistics (the first reply is always the min) */
-	if (ping->received == 0 || rtt < ping->min)
+	/* a second reply to the same sequence is a duplicate */
+	seq = ntohs(icmp->un.echo.sequence);
+	dup = ping->seen[seq % SEEN_SIZE];
+	ping->seen[seq % SEEN_SIZE] = 1;
+	printf("%zd bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms%s\n",
+		res - hlen, inet_ntoa(from.sin_addr), seq, ttl, rtt,
+		dup ? " (DUP!)" : "");
+	/* update the statistics (duplicates count for the times too) */
+	if (ping->received + ping->duplicates == 0 || rtt < ping->min)
 		ping->min = rtt;
 	if (rtt > ping->max)
 		ping->max = rtt;
 	ping->sum += rtt;
 	ping->sumsq += rtt * rtt;
-	ping->received++;
+	if (dup)
+		ping->duplicates++;
+	else
+		ping->received++;
 }

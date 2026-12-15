@@ -15,4 +15,5 @@ void	send_packet(t_ping *ping)
 		exit(1);
 	}
 	ping->transmitted++;
+	ping->seen[ping->seq % SEEN_SIZE] = 0;	// no reply yet for this sequence
 }

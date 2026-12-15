@@ -13,10 +13,10 @@
 # include <netinet/ip_icmp.h>	// struct icmphdr, ICMP_ECHO
 # include <netinet/ip.h>	// struct iphdr
 # include <signal.h>
-# include <math.h>
 
 # define EXIT_USAGE 64
 # define PACKET_SIZE 64
+# define SEEN_SIZE 1024	// how many sequence numbers we remember, like inetutils
 
 /*
 ** Reminder: struct icmphdr (from <netinet/ip_icmp.h>), 8 bytes
@@ -50,6 +50,8 @@ typedef struct s_ping
 	int					ttl;					// --ttl value, 0 = system default
 	int					transmitted;			// echo requests sent
 	int					received;				// echo replies
+	int					duplicates;				// replies received twice
+	char				seen[SEEN_SIZE];		// seen[seq % SEEN_SIZE] = 1 once replied
 	double				min;					// fastest reply (ms)
 	double				max;					// slowest reply (ms)
 	double				sum;					// sum of the times, for the average

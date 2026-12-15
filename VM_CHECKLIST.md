@@ -33,7 +33,7 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
       -> message + exit 1 tout de suite, sans stats. ft_ping corrigé pareil
 - [x] `ping 255.255.255.255` : inetutils active SO_BROADCAST, envoie et reçoit `Destination Net Unreachable`
       (ft_ping disait `Permission denied` : corrigé dans socket.c)
-- [ ] Revérifier `ft_ping 255.255.255.255` dans la VM après le correctif
+- [x] `ft_ping 255.255.255.255` : identique (`Destination Net Unreachable`)
 
 ## Affichage
 - [x] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`
@@ -48,7 +48,11 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] ~~Un tour de boucle durait 2 s quand l'hôte ne répond pas~~ : corrigé, un envoi par seconde
       (`wait_replies` dans `main.c`). Reste une petite dérive de ~10-20 ms par seconde.
 - [x] `ping 10.255.255.1` : 4 paquets en 3,5 s des deux côtés, même affichage (identique)
-- [ ] Une réponse qui arrive en retard (après le paquet suivant) est-elle quand même affichée ?
+- [x] Réponse en retard : sources 2.0, affichée normalement (on écoute en continu : pareil)
+- [x] Réponses en double : sources 2.0 (libping.c), ` (DUP!)`, comptées à part, `+N duplicates, ` dans les stats.
+      Codé pareil (tableau `seen`). Pas provocable avec le NAT VirtualBox
+- [ ] Écart-type : copie de `nsqrt` (variance < 0.0005 -> 0.000). Comparer 2.0 et ft_ping sur `127.0.0.1`
+      (temps très réguliers -> stddev 0.000 des deux côtés ?)
 
 ## Erreurs ICMP et `-v`
 - [x] `ping --ttl 1 8.8.8.8` : message `Time to live exceeded` (le NAT VirtualBox renvoie l'erreur depuis 10.0.2.2)
