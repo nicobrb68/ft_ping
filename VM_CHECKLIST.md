@@ -43,6 +43,9 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 
 ## Erreurs ICMP et `-v`
 - [ ] `ping --ttl 1 8.8.8.8` : message `Time to live exceeded`
+- [ ] Ligne d'erreur : format exact (`36 bytes from 192.168.1.1: Time to live exceeded` ?), nombre d'octets
+- [ ] Textes exacts des erreurs `Destination ... Unreachable` (Net, Host, Protocol, Port...)
+- [ ] Une erreur ICMP compte-t-elle dans les statistiques ? (on ne la compte pas comme reçue)
 - [ ] `ping -v --ttl 1 8.8.8.8` : le dump de l'en-tête IP et ICMP
 - [ ] Le programme continue après une erreur ICMP, il ne s'arrête pas
 

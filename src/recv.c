@@ -1,5 +1,49 @@
 #include "ft_ping.h"
 
+/*
+** Is this ICMP error about one of our echo requests?
+** The error carries a copy of our IP header + the first 8 bytes of our ICMP:
+** [ error ICMP (8) ][ copy of our IP header ][ copy of our ICMP (8) ]
+*/
+static int	is_our_error(t_ping *ping, struct icmphdr *icmp, int len)
+{
+	struct iphdr	*inner_ip;
+	struct icmphdr	*inner_icmp;
+
+	if (len < 8 + 20 + 8)	// too short to hold the copy
+		return (0);
+	inner_ip = (struct iphdr *)((char *)icmp + 8);
+	if (len < 8 + inner_ip->ihl * 4 + 8)	// the copied IP header may have options
+		return (0);
+	inner_icmp = (struct icmphdr *)((char *)inner_ip + inner_ip->ihl * 4);
+	return (inner_icmp->type == ICMP_ECHO
+		&& ntohs(inner_icmp->un.echo.id) == ping->id);
+}
+
+/* Text of an ICMP error, from its type and code */
+static const char	*error_text(int type, int code)
+{
+	if (type == ICMP_TIME_EXCEEDED)
+	{
+		if (code == ICMP_EXC_TTL)
+			return ("Time to live exceeded");
+		return ("Frag reassembly time exceeded");
+	}
+	if (code == ICMP_NET_UNREACH)
+		return ("Destination Net Unreachable");
+	if (code == ICMP_HOST_UNREACH)
+		return ("Destination Host Unreachable");
+	if (code == ICMP_PROT_UNREACH)
+		return ("Destination Protocol Unreachable");
+	if (code == ICMP_PORT_UNREACH)
+		return ("Destination Port Unreachable");
+	if (code == ICMP_FRAG_NEEDED)
+		return ("Fragmentation needed and DF set");
+	if (code == ICMP_SR_FAILED)
+		return ("Source Route Failed");
+	return ("Destination Unreachable");
+}
+
 /* Wait for one packet and check that it is the reply to our ping */
 void	recv_packet(t_ping *ping)
 {
@@ -32,6 +76,15 @@ void	recv_packet(t_ping *ping)
 		hlen = ip->ihl * 4;
 	}
 	icmp = (struct icmphdr *)(buf + hlen);
+
+	/* ICMP error about one of our packets (only received with SOCK_RAW) */
+	if (icmp->type == ICMP_TIME_EXCEEDED || icmp->type == ICMP_DEST_UNREACH)
+	{
+		if (ping->raw && is_our_error(ping, icmp, res - hlen))
+			printf("%zd bytes from %s: %s\n", res - hlen,
+				inet_ntoa(from.sin_addr), error_text(icmp->type, icmp->code));
+		return ;
+	}
 
 	/* keep only echo replies to our own ping */
 	/* (with SOCK_DGRAM the kernel sets the id itself and already filters) */
