@@ -9,8 +9,10 @@ void	send_packet(t_ping *ping)
 	build_packet(ping, packet);
 	res = sendto(ping->sockfd, packet, PACKET_SIZE, 0,
 			(struct sockaddr *)&ping->addr, sizeof(ping->addr));
-	if (res == -1)
+	if (res == -1)	// inetutils stops right away, without the statistics
+	{
 		fprintf(stderr, "ft_ping: sending packet: %s\n", strerror(errno));
-	else
-		ping->transmitted++;
+		exit(1);
+	}
+	ping->transmitted++;
 }

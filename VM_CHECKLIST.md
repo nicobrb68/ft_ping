@@ -6,7 +6,8 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 ## Mise en place
 - [x] Installer : `apt install build-essential valgrind inetutils-ping`
 - [x] `ping -V` : Debian 13 fournit inetutils **2.6** (le sujet demande la 2.0)
-- [ ] À la fin : compiler inetutils-2.0 depuis les sources GNU dans la VM (sans l'installer)
+- [x] inetutils-2.0 compilé dans /root/inetutils-2.0 (ping/ping) : -?, erreurs d'options, unknown host,
+      --ttl, -v, erreurs ICMP + dump identiques à ft_ping
       et refaire les comparaisons avec son binaire `ping/ping`, pour repérer les écarts 2.0 / 2.6
 - [x] Tout tester **en root** (le raw socket en a besoin)
 
@@ -22,12 +23,15 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] `ping nexistepas.xyz` : message `unknown host` et code 1 (identique)
 
 ## Socket
-- [ ] Lancer `ping 8.8.8.8` sans être root : noter le message d'erreur exact (on a mis `ft_ping: socket: ...`)
+- [x] Sans root, le vrai ping marche quand même (ttl=112) : pas de message d'erreur à copier
+- [x] Sans root, ft_ping passe en SOCK_DGRAM et affiche ttl=0 : normal, le vrai ping est setuid root
+      (`-rwsr-xr-x`). Avec `chmod u+s`, ft_ping affiche aussi ttl=112 : différence de droits, pas de code
 - [x] En root, vérifier que `ft_ping` utilise bien le `SOCK_RAW` (et pas le `SOCK_DGRAM` de secours)
 
 ## Envoi
-- [ ] Message exact quand l'envoi échoue (on a mis `ft_ping: sending packet: ...`).
-      Pour provoquer l'erreur : couper le réseau de la VM pendant que ping tourne
+- [x] Envoi raté : sources 2.0 (ping.c:520) `error (EXIT_FAILURE, errno, "sending packet")`
+      -> message + exit 1 tout de suite, sans stats. ft_ping corrigé pareil
+- [ ] Comparer `ping 255.255.255.255` et `./ft_ping 255.255.255.255` (envoi refusé sans SO_BROADCAST ?)
 
 ## Affichage
 - [x] Ligne d'en-tête : `PING google.com (x.x.x.x): 56 data bytes`
@@ -48,9 +52,9 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] `ping --ttl 1 8.8.8.8` : message `Time to live exceeded` (le NAT VirtualBox renvoie l'erreur depuis 10.0.2.2)
 - [x] Ligne d'erreur du vrai ping : `92 bytes from 10.0.2.2: Time to live exceeded` (8 + 20 + 64)
 - [x] Même ligne avec ft_ping : `92 bytes from 10.0.2.2: Time to live exceeded` (identique)
-- [ ] Textes exacts des erreurs `Destination ... Unreachable` (Net, Host, Protocol, Port...)
+- [x] Textes des erreurs : copiés du tableau de ping_echo.c (2.0), + `Dest Unreachable, Unknown Code: N`
 - [x] Une erreur ICMP compte-t-elle dans les statistiques ? (on ne la compte pas comme reçue)
-- [ ] `ping -v --ttl 1 8.8.8.8` : le dump de l'en-tête IP et ICMP
+- [x] `ping -v --ttl 1 8.8.8.8` : le dump de l'en-tête IP et ICMP (identique avec ft_ping)
 - [x] Le programme continue après une erreur ICMP, il ne s'arrête pas
 - [x] `--ttl=0`, `--ttl=300`, `--ttl=abc`, `--ttl=12a` : messages du vrai ping identiques au code (exit 1)
 - [x] Les mêmes avec ft_ping : identiques (messages + exit)
@@ -58,6 +62,6 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 - [x] `--ttl 64 8.8.8.8` et `--ttl=64 8.8.8.8` marchent tous les deux
 
 ## Fin
-- [ ] `valgrind ./ft_ping 8.8.8.8` puis Ctrl+C : aucune fuite
-- [ ] `make`, `make re`, `make clean`, `make fclean` fonctionnent
+- [x] `valgrind ./ft_ping 8.8.8.8` puis Ctrl+C : aucune fuite, 0 erreur (enlever le setcap avant, sinon refus)
+- [x] `make`, `make re`, `make clean`, `make fclean` fonctionnent (pas de relink)
 - [ ] Supprimer ce fichier (ou le mettre dans `.gitignore`) avant le rendu

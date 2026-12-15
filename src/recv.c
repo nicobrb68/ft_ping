@@ -20,28 +20,49 @@ static int	is_our_error(t_ping *ping, struct icmphdr *icmp, int len)
 		&& ntohs(inner_icmp->un.echo.id) == ping->id);
 }
 
-/* Text of an ICMP error, from its type and code */
-static const char	*error_text(int type, int code)
+/* The texts of the ICMP errors, same as inetutils (ping_echo.c) */
+static const struct s_error
 {
-	if (type == ICMP_TIME_EXCEEDED)
+	int			type;
+	int			code;
+	const char	*text;
+}	g_errors[] = {
+	{ICMP_DEST_UNREACH, ICMP_NET_UNREACH, "Destination Net Unreachable"},
+	{ICMP_DEST_UNREACH, ICMP_HOST_UNREACH, "Destination Host Unreachable"},
+	{ICMP_DEST_UNREACH, ICMP_PROT_UNREACH, "Destination Protocol Unreachable"},
+	{ICMP_DEST_UNREACH, ICMP_PORT_UNREACH, "Destination Port Unreachable"},
+	{ICMP_DEST_UNREACH, ICMP_FRAG_NEEDED, "Fragmentation needed and DF set"},
+	{ICMP_DEST_UNREACH, ICMP_SR_FAILED, "Source Route Failed"},
+	{ICMP_DEST_UNREACH, ICMP_NET_UNKNOWN, "Network Unknown"},
+	{ICMP_DEST_UNREACH, ICMP_HOST_UNKNOWN, "Host Unknown"},
+	{ICMP_DEST_UNREACH, ICMP_HOST_ISOLATED, "Host Isolated"},
+	{ICMP_DEST_UNREACH, ICMP_NET_UNR_TOS, "Destination Network Unreachable At This TOS"},
+	{ICMP_DEST_UNREACH, ICMP_HOST_UNR_TOS, "Destination Host Unreachable At This TOS"},
+	{ICMP_DEST_UNREACH, ICMP_PKT_FILTERED, "Packet Filtered"},
+	{ICMP_DEST_UNREACH, ICMP_PREC_VIOLATION, "Precedence Violation"},
+	{ICMP_DEST_UNREACH, ICMP_PREC_CUTOFF, "Precedence Cutoff"},
+	{ICMP_TIME_EXCEEDED, ICMP_EXC_TTL, "Time to live exceeded"},
+	{ICMP_TIME_EXCEEDED, ICMP_EXC_FRAGTIME, "Frag reassembly time exceeded"},
+};
+
+/* Print the text of an ICMP error, from its type and code */
+static void	print_error_text(int type, int code)
+{
+	int	count;
+
+	count = sizeof(g_errors) / sizeof(g_errors[0]);	// number of lines in the table
+	for (int i = 0; i < count; i++)
 	{
-		if (code == ICMP_EXC_TTL)
-			return ("Time to live exceeded");
-		return ("Frag reassembly time exceeded");
+		if (g_errors[i].type == type && g_errors[i].code == code)
+		{
+			printf("%s\n", g_errors[i].text);
+			return ;
+		}
 	}
-	if (code == ICMP_NET_UNREACH)
-		return ("Destination Net Unreachable");
-	if (code == ICMP_HOST_UNREACH)
-		return ("Destination Host Unreachable");
-	if (code == ICMP_PROT_UNREACH)
-		return ("Destination Protocol Unreachable");
-	if (code == ICMP_PORT_UNREACH)
-		return ("Destination Port Unreachable");
-	if (code == ICMP_FRAG_NEEDED)
-		return ("Fragmentation needed and DF set");
-	if (code == ICMP_SR_FAILED)
-		return ("Source Route Failed");
-	return ("Destination Unreachable");
+	if (type == ICMP_DEST_UNREACH)
+		printf("Dest Unreachable, Unknown Code: %d\n", code);
+	else
+		printf("Time exceeded, Unknown Code: %d\n", code);
 }
 
 /*
@@ -118,8 +139,8 @@ void	recv_packet(t_ping *ping)
 	{
 		if (ping->raw && is_our_error(ping, icmp, res - hlen))
 		{
-			printf("%zd bytes from %s: %s\n", res - hlen,
-				inet_ntoa(from.sin_addr), error_text(icmp->type, icmp->code));
+			printf("%zd bytes from %s: ", res - hlen, inet_ntoa(from.sin_addr));
+			print_error_text(icmp->type, icmp->code);
 			if (ping->verbose)
 				print_dump((struct iphdr *)((char *)icmp + 8));	// our copied packet
 		}
