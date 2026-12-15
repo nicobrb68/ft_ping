@@ -47,15 +47,15 @@ Pour chaque test, lancer les deux commandes et comparer la sortie et le code de 
 ## Erreurs ICMP et `-v`
 - [x] `ping --ttl 1 8.8.8.8` : message `Time to live exceeded` (le NAT VirtualBox renvoie l'erreur depuis 10.0.2.2)
 - [x] Ligne d'erreur du vrai ping : `92 bytes from 10.0.2.2: Time to live exceeded` (8 + 20 + 64)
-- [ ] Même ligne avec ft_ping (92 bytes ?)
+- [x] Même ligne avec ft_ping : `92 bytes from 10.0.2.2: Time to live exceeded` (identique)
 - [ ] Textes exacts des erreurs `Destination ... Unreachable` (Net, Host, Protocol, Port...)
 - [x] Une erreur ICMP compte-t-elle dans les statistiques ? (on ne la compte pas comme reçue)
 - [ ] `ping -v --ttl 1 8.8.8.8` : le dump de l'en-tête IP et ICMP
 - [x] Le programme continue après une erreur ICMP, il ne s'arrête pas
 - [x] `--ttl=0`, `--ttl=300`, `--ttl=abc`, `--ttl=12a` : messages du vrai ping identiques au code (exit 1)
-- [ ] Les mêmes avec ft_ping une fois le code à jour dans la VM
+- [x] Les mêmes avec ft_ping : identiques (messages + exit)
 - [x] `--ttl` sans valeur : message du vrai ping identique au code (exit 64)
-- [ ] `--ttl 64 8.8.8.8` et `--ttl=64 8.8.8.8` marchent tous les deux
+- [x] `--ttl 64 8.8.8.8` et `--ttl=64 8.8.8.8` marchent tous les deux
 
 ## Fin
 - [ ] `valgrind ./ft_ping 8.8.8.8` puis Ctrl+C : aucune fuite
