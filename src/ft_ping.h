@@ -47,6 +47,7 @@ typedef struct s_ping
 	int					id;
 	int					seq;
 	int					raw;					// 1 if SOCK_RAW, 0 if SOCK_DGRAM
+	int					ttl;					// --ttl value, 0 = system default
 	int					transmitted;			// echo requests sent
 	int					received;				// echo replies
 	double				min;					// fastest reply (ms)

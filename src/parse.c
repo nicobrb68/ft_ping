@@ -69,7 +69,32 @@ static int	is_long_option(char *arg, char *name)
 	return (len > 0 && strncmp(arg + 2, name, len) == 0);
 }
 
-/* Read the command line: options (-v, -?) and the host */
+/* Turn the --ttl text into a number between 1 and 255 */
+static int	parse_ttl(char *value)
+{
+	char	*end;
+	long	n;
+
+	n = strtol(value, &end, 10);
+	if (*value == '\0' || *end != '\0')
+	{
+		fprintf(stderr, "ft_ping: invalid value (`%s' near `%s')\n", value, end);
+		exit(1);
+	}
+	if (n < 1)
+	{
+		fprintf(stderr, "ft_ping: option value too small: %s\n", value);
+		exit(1);
+	}
+	if (n > 255)
+	{
+		fprintf(stderr, "ft_ping: option value too big: %s\n", value);
+		exit(1);
+	}
+	return (n);
+}
+
+/* Read the command line: options (-v, -?, --ttl) and the host */
 void	parse_args(int argc, char **argv, t_ping *ping)
 {
 	int	options_done;
@@ -83,10 +108,22 @@ void	parse_args(int argc, char **argv, t_ping *ping)
 		if (!options_done && strcmp(arg, "--") == 0)
 			options_done = 1;
 
-		/* long option: --verbose, --help */
+		/* long option: --verbose, --help, --ttl=N or --ttl N */
 		else if (!options_done && arg[0] == '-' && arg[1] == '-')
 		{
-			if (is_long_option(arg, "verbose"))
+			if (strncmp(arg, "--ttl", 5) == 0 && (arg[5] == '=' || arg[5] == '\0'))
+			{
+				if (arg[5] == '=')
+					ping->ttl = parse_ttl(arg + 6);		// --ttl=N: value after '='
+				else if (i + 1 < argc)
+					ping->ttl = parse_ttl(argv[++i]);	// --ttl N: next argument
+				else
+				{
+					fprintf(stderr, "ft_ping: option '--ttl' requires an argument\n");
+					usage_error();
+				}
+			}
+			else if (is_long_option(arg, "verbose"))
 				ping->verbose = 1;
 			else if (is_long_option(arg, "help"))
 				print_help();

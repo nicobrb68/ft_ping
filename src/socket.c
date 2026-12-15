@@ -18,4 +18,11 @@ void	create_socket(t_ping *ping)
 		exit(1);
 	}
 	ping->sockfd = res;
+	/* the TTL is in the IP header: ask the kernel to put our value there */
+	if (ping->ttl > 0
+		&& setsockopt(res, IPPROTO_IP, IP_TTL, &ping->ttl, sizeof(ping->ttl)) == -1)
+	{
+		fprintf(stderr, "ft_ping: setsockopt: %s\n", strerror(errno));
+		exit(1);
+	}
 }
