@@ -137,13 +137,15 @@ static int	parse_number(char *value, unsigned long min, unsigned long max)
 	return (n);
 }
 
-/* Store the value of an option that takes one: --ttl, -T / --tos, -w / --timeout */
+/* Store the value of an option that takes one: --ttl, -T / --tos, -w / --timeout, -s / --size */
 static void	set_value(t_ping *ping, const char *name, char *value)
 {
 	if (strcmp(name, "ttl") == 0)
 		ping->ttl = parse_number(value, 1, 255);
 	else if (strcmp(name, "tos") == 0)
 		ping->tos = parse_number(value, 0, 255);
+	else if (strcmp(name, "size") == 0)
+		ping->size = parse_number(value, 0, MAX_DATA);
 	else
 		ping->timeout = parse_number(value, 1, INT_MAX);
 }
@@ -152,7 +154,7 @@ static void	set_value(t_ping *ping, const char *name, char *value)
 static int	takes_value(const char *name)
 {
 	return (strcmp(name, "ttl") == 0 || strcmp(name, "tos") == 0
-		|| strcmp(name, "timeout") == 0);
+		|| strcmp(name, "timeout") == 0 || strcmp(name, "size") == 0);
 }
 
 /* True for the long options we handle that take no value */
@@ -162,7 +164,7 @@ static int	is_flag(const char *name)
 		|| strcmp(name, "ignore-routing") == 0);
 }
 
-/* Read the command line: options (-v, -?, -r, -T, -w, --ttl) and the host */
+/* Read the command line: options (-v, -?, -r, -T, -w, -s, --ttl) and the host */
 void	parse_args(int argc, char **argv, t_ping *ping)
 {
 	int			options_done;
@@ -214,17 +216,23 @@ void	parse_args(int argc, char **argv, t_ping *ping)
 		}
 
 		/* short options: "-v", "-?", or grouped "-vr" -> one letter at a time */
-		/* -T and -w take a value: the rest of the word ("-w5") or the next one */
+		/* -T, -w and -s take a value: the rest of the word ("-w5") or the next one */
 		else if (!options_done && arg[0] == '-' && arg[1] != '\0')
 		{
 			for (int j = 1; arg[j] != '\0'; j++)
 			{
-				if (arg[j] == 'T' || arg[j] == 'w')
+				if (arg[j] == 'T' || arg[j] == 'w' || arg[j] == 's')
 				{
+					if (arg[j] == 'T')
+						name = "tos";
+					else if (arg[j] == 'w')
+						name = "timeout";
+					else
+						name = "size";
 					if (arg[j + 1] != '\0')
-						set_value(ping, arg[j] == 'T' ? "tos" : "timeout", arg + j + 1);
+						set_value(ping, name, arg + j + 1);
 					else if (i + 1 < argc)
-						set_value(ping, arg[j] == 'T' ? "tos" : "timeout", argv[++i]);
+						set_value(ping, name, argv[++i]);
 					else
 					{
 						fprintf(stderr, "ft_ping: option requires an argument -- '%c'\n", arg[j]);

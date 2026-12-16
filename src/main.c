@@ -44,11 +44,12 @@ int	main(int argc, char **argv)
 
 	memset(&ping, 0, sizeof(ping));
 	ping.tos = -1;					// -T not given
+	ping.size = 56;					// default data size: 64-byte packets
 	ping.id = getpid() & 0xFFFF;	// identifies our packets (16 bits)
 	parse_args(argc, argv, &ping);
 	resolve_host(&ping);
 	create_socket(&ping);
-	printf("PING %s (%s): 56 data bytes", ping.host, ping.ip);
+	printf("PING %s (%s): %d data bytes", ping.host, ping.ip, ping.size);
 	if (ping.verbose)
 		printf(", id 0x%04x = %d", ping.id, ping.id);	// our identifier, hex and decimal
 	printf("\n");

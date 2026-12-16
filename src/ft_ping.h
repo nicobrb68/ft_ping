@@ -17,7 +17,8 @@
 # include <limits.h>		// INT_MAX
 
 # define EXIT_USAGE 64
-# define PACKET_SIZE 64
+# define MAX_DATA 65399			// biggest -s value accepted by the system ping
+# define MAX_PACKET (8 + MAX_DATA)	// ICMP header + data
 # define SEEN_SIZE 1024	// how many sequence numbers we remember, like inetutils
 
 /*
@@ -53,6 +54,7 @@ typedef struct s_ping
 	int					tos;					// -T value, -1 = system default
 	int					dontroute;				// -r: 1 = send only on the local network
 	int					timeout;				// -w value in seconds, 0 = no limit
+	int					size;					// -s: data bytes after the ICMP header (56)
 	int					transmitted;			// echo requests sent
 	int					received;				// echo replies
 	int					duplicates;				// replies received twice

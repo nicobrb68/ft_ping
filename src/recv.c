@@ -119,7 +119,7 @@ static void	print_dump(struct iphdr *ip)
 void	recv_packet(t_ping *ping)
 {
 	ssize_t				res;
-	char				buf[1024];	// room for the IP header, ICMP errors, etc.
+	char				buf[IP_MAXPACKET];	// the biggest IP packet: 65535 bytes
 	struct sockaddr_in	from;		// filled by recvfrom: who sent the packet
 	socklen_t			fromlen;
 	struct icmphdr		*icmp;
@@ -131,6 +131,7 @@ void	recv_packet(t_ping *ping)
 	double				rtt;
 	int					seq;
 	int					dup;		// 1 if this sequence already had a reply
+	int					timing;		// 1 if the data is big enough to hold the send time
 
 	fromlen = sizeof(from);
 	res = recvfrom(ping->sockfd, buf, sizeof(buf), 0, (struct sockaddr *)&from, &fromlen);
@@ -175,31 +176,37 @@ void	recv_packet(t_ping *ping)
 	if (ping->raw && ntohs(icmp->un.echo.id) != ping->id)
 		return ;
 
-	if (res - hlen < 8 + (int)sizeof(sent))	// too short to hold the send time
+	/* -s below 16: the data can't hold the send time, so no time at all */
+	timing = (ping->size >= (int)sizeof(sent));
+	if (timing && res - hlen < 8 + (int)sizeof(sent))	// too short to hold it
 		return ;
 
 	ttl = 0;	// unknown with SOCK_DGRAM (no IP header)
 	if (ping->raw)
 		ttl = ip->ttl;
 
-	memcpy(&sent, (char *)icmp + 8, sizeof(sent));
-	gettimeofday(&now, NULL);
-	rtt = (now.tv_sec - sent.tv_sec) * 1000.0
-		+ (now.tv_usec - sent.tv_usec) / 1000.0;
 	/* a second reply to the same sequence is a duplicate */
 	seq = ntohs(icmp->un.echo.sequence);
 	dup = ping->seen[seq % SEEN_SIZE];
 	ping->seen[seq % SEEN_SIZE] = 1;
-	printf("%zd bytes from %s: icmp_seq=%d ttl=%d time=%.3f ms%s\n",
-		res - hlen, inet_ntoa(from.sin_addr), seq, ttl, rtt,
-		dup ? " (DUP!)" : "");
-	/* update the statistics (duplicates count for the times too) */
-	if (ping->received + ping->duplicates == 0 || rtt < ping->min)
-		ping->min = rtt;
-	if (rtt > ping->max)
-		ping->max = rtt;
-	ping->sum += rtt;
-	ping->sumsq += rtt * rtt;
+	printf("%zd bytes from %s: icmp_seq=%d ttl=%d",
+		res - hlen, inet_ntoa(from.sin_addr), seq, ttl);
+	if (timing)
+	{
+		memcpy(&sent, (char *)icmp + 8, sizeof(sent));
+		gettimeofday(&now, NULL);
+		rtt = (now.tv_sec - sent.tv_sec) * 1000.0
+			+ (now.tv_usec - sent.tv_usec) / 1000.0;
+		printf(" time=%.3f ms", rtt);
+		/* update the statistics (duplicates count for the times too) */
+		if (ping->received + ping->duplicates == 0 || rtt < ping->min)
+			ping->min = rtt;
+		if (rtt > ping->max)
+			ping->max = rtt;
+		ping->sum += rtt;
+		ping->sumsq += rtt * rtt;
+	}
+	printf("%s\n", dup ? " (DUP!)" : "");
 	if (dup)
 		ping->duplicates++;
 	else

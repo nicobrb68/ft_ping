@@ -3,7 +3,7 @@
 A re-implementation of the `ping` command in C, using the **inetutils-2.0** `ping` as reference.
 42 school project, *system & network* branch.
 
-> **Status: done.** Mandatory part (`-v`, `-?`) and 4 bonus options: `--ttl`, `-T`, `-r`, `-w`. Compared as root in a
+> **Status: done.** Mandatory part (`-v`, `-?`) and 5 bonus options: `--ttl`, `-T`, `-r`, `-w`, `-s`. Compared as root in a
 > Debian VM with the inetutils 2.0 `ping` (built for testing): help text, error messages, exit codes,
 > reply lines, statistics, ICMP errors and their `-v` dump are identical.
 
@@ -54,6 +54,7 @@ ft_ping [OPTION...] HOST
 | `-T N`, `--tos=N` | bonus: set the type of service (TOS) byte of the IP header (0 to 255) |
 | `-r`, `--ignore-routing` | bonus: no routing table, the host must be on the local network |
 | `-w N`, `--timeout=N` | bonus: stop after N seconds |
+| `-s N`, `--size=N` | bonus: send N data bytes instead of 56 (0 to 65399) |
 
 Like the system ping, a long option can be shortened while it stays unique (`--verb`, `--tt=64`);
 `--v` is refused as ambiguous (`--verbose` or `--version`). Short options can be grouped (`-vr`),
@@ -142,7 +143,8 @@ ICMP is neither TCP nor UDP: it is the "service" protocol of IP, used for tests 
 | sequence | 0, 1, 2... | the `icmp_seq=` of each line |
 | data | send time (`struct timeval`) | the reply carries it back: `RTT = now - send time` |
 
-8 bytes of header + 56 bytes of data = **64 bytes**, hence `56 data bytes` and `64 bytes from ...`.
+8 bytes of header + 56 bytes of data = **64 bytes**, hence `56 data bytes` and `64 bytes from ...`
+(by default: `-s` changes the 56).
 
 We use `struct icmphdr` from `<netinet/ip_icmp.h>`, cast over the start of the buffer, to fill the
 fields by name.
@@ -200,7 +202,7 @@ The subject forbids **reverse** DNS on the replies: the reply lines show the IP,
 - The variable **is** the thing (`t_ping ping`, `struct timeval now`): pass `&ping`, `&now`.
 - The variable is **already a pointer** (`char *packet`, `void *data`): pass it as is.
 - A function parameter `char *packet` is a pointer even if the caller has an array:
-  `sizeof(packet)` gives 8 there, not 64. Hence the `PACKET_SIZE` constant.
+  `sizeof(packet)` gives 8 there, not the packet size. Hence `8 + ping->size` (and `MAX_PACKET` for the buffer).
 
 ### `static` functions
 
@@ -325,11 +327,15 @@ ICMP: type 8, code 0, size 64, id 0x0a79, seq 0x0000
 | `--ttl N` | `setsockopt(IPPROTO_IP, IP_TTL)` (details below) |
 | `-T N` | `setsockopt(IPPROTO_IP, IP_TOS)`: the TOS byte of the IP header (shown in the `-v` dump, `TOS` column) |
 | `-r` | `setsockopt(SOL_SOCKET, SO_DONTROUTE)`: the kernel does not use the routing table. `-r 8.8.8.8` fails with `sending packet: Network is unreachable` (not on the local network), `-r 10.0.2.2` works |
+| `-s N` | the packet is `8 + N` bytes (`MAX_PACKET` buffer). Below 16 bytes the send time (`struct timeval`) does not fit: no `time=` on the lines and no `round-trip` line, like the system ping. The receive buffer holds the biggest IP packet (`IP_MAXPACKET`, 65535) |
 | `-w N` | `main` remembers the start time; right after each request, if N seconds have passed, the loop stops (the system ping sends at 0, 1, ..., N s and stops just after the request at N s) |
 
 `parse_number` reads every option value with `strtoul`, like the system ping: as **unsigned**, so
 `-1` wraps to a huge number and is "too big", while `-0` is "too small". Limits: `--ttl` 1-255,
-`-T` 0-255, `-w` 1-2147483647.
+`-T` 0-255, `-w` 1-2147483647, `-s` 0-65399.
+
+The system ping 2.0 shows an absurd time with some sizes (`-s 100`: `time=-506097521116813000704.000 ms`):
+a bug of its own. ft_ping shows the real time.
 
 Before writing an error on stderr after the `PING` line, `fflush(stdout)`: otherwise, when the output
 goes to a file or a pipe (a `diff` during the evaluation), the buffered `PING` line would come after
@@ -397,6 +403,7 @@ During the loop we only keep counters and running sums, never the list of all th
 ./ft_ping -w 2 8.8.8.8      # stops by itself after 2 s (3 requests)
 ./ft_ping -T 16 -v --ttl 1 -w 1 8.8.8.8   # TOS 10 in the dump
 ./ft_ping -r 8.8.8.8        # sending packet: Network is unreachable
+./ft_ping -s 8 8.8.8.8      # 16 bytes, no time (no room for the send time)
 sudo ./tests/compare.sh /path/to/ping     # every case above, compared with the system ping
 echo $?                     # exit code of the last command
 valgrind --leak-check=full ./ft_ping 8.8.8.8
@@ -444,6 +451,7 @@ rights, not of code (`chmod u+s` on a copy of `ft_ping` gives the same output).
 - **What if you are not root?** Raw socket refused -> unprivileged ICMP socket. If that is refused too:
   `Lacking privilege for icmp socket.` and exit 1.
 - **What if `sendto` fails?** Message `sending packet: ...` and exit 1 right away, like inetutils.
-- **Your bonuses?** `--ttl`, `-T` (TOS), `-r` (no routing), `-w` (time limit): 3 `setsockopt` and a
-  time check in the main loop.
+- **Your bonuses?** `--ttl`, `-T` (TOS), `-r` (no routing), `-w` (time limit), `-s` (data size):
+  3 `setsockopt`, a time check in the main loop, a variable packet size.
+- **Why no time with `-s 8`?** The send time takes 16 bytes of data: with less, it can't be sent.
 - **Why is `-1` "too big"?** Values are read as unsigned (`strtoul`), like the system ping.

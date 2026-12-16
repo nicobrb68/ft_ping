@@ -80,15 +80,23 @@ run_case "--he (help)"            0 --he
 run_case "--verbose=1"            0 --verbose=1 8.8.8.8
 run_case "--help=1"               0 --help=1
 
-echo "== Bonus: -w, -T, -r"
+echo "== Bonus: -w, -T, -r, -s"
 for a in "-w" "-w abc" "-w 0" "-w -1" "-w -0" "-w 2147483648" "-w1v" "--timeout" \
-	"-T" "-T abc" "-T -1" "-T 256" "--tos" "--ttl=-5" "--ignore-routing=1"; do
+	"-T" "-T abc" "-T -1" "-T 256" "--tos" "--ttl=-5" "--ignore-routing=1" \
+	"-s" "-s abc" "-s -1" "-s 65400" "--size"; do
 	run_case "$a" 0 $a 8.8.8.8
 done
-run_case "-w 2"                   4 -w 2 8.8.8.8
-run_case "-vw2"                   4 -vw2 8.8.8.8
+# -w stops without waiting for the last reply: on 127.0.0.1, because the
+# VirtualBox NAT sometimes delays or mixes up the replies from 8.8.8.8
+run_case "-w 2"                   4 -w 2 127.0.0.1
+run_case "-vw2"                   4 -vw2 127.0.0.1
 run_case "--timeout=2 no answer"  4 --timeout=2 10.255.255.1
-run_case "-T 16 -w 1"             4 -T 16 -w 1 8.8.8.8
+run_case "-T 16 -w 1"             4 -T 16 -w 1 127.0.0.1
+run_case "-s 0 (no time)"         4 -s 0 -w 1 127.0.0.1
+run_case "-s 8 (no time)"         4 -s 8 -w 1 127.0.0.1
+run_case "--size=16"              4 --size=16 -w 1 127.0.0.1
+run_case "-s 65399"               4 -s 65399 -w 1 127.0.0.1
+run_case "-s 100 dump"            4 -s 100 -v --ttl 1 -w 1 8.8.8.8
 run_case "--tos=16 dump"          4 --tos=16 -v --ttl 1 -w 1 8.8.8.8
 run_case "-r 8.8.8.8 (refused)"   4 -r 8.8.8.8
 run_case "-r 10.0.2.2 (local)"    4 -r -w 1 10.0.2.2

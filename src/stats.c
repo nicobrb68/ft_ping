@@ -19,8 +19,8 @@ void	print_stats(t_ping *ping)
 		printf("+%d duplicates, ", ping->duplicates);
 	printf("%d%% packet loss\n", loss);
 
-	/* no reply: no times to summarize */
-	if (ping->received > 0)
+	/* no reply, or -s below 16 (no time in the packets): no times to summarize */
+	if (ping->received > 0 && ping->size >= (int)sizeof(struct timeval))
 	{
 		total = ping->received + ping->duplicates;
 		avg = ping->sum / total;

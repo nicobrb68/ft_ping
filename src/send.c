@@ -4,10 +4,10 @@
 void	send_packet(t_ping *ping)
 {
 	ssize_t	res;
-	char	packet[PACKET_SIZE];
+	char	packet[MAX_PACKET];
 
 	build_packet(ping, packet);
-	res = sendto(ping->sockfd, packet, PACKET_SIZE, 0,
+	res = sendto(ping->sockfd, packet, 8 + ping->size, 0,
 			(struct sockaddr *)&ping->addr, sizeof(ping->addr));
 	if (res == -1)	// inetutils stops right away, without the statistics
 	{
