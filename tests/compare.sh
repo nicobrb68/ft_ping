@@ -1,0 +1,95 @@
+#!/bin/bash
+# Compare ft_ping with the system ping on the cases of the evaluation sheet.
+# Run it as root, from the repository: sudo ./tests/compare.sh [path of the reference ping]
+# What changes from one run to another is replaced by X before comparing:
+# times, identifier, IP id and checksum in the -v dump. The round-trip line is ignored,
+# like during the evaluation.
+
+REF=${1:-ping}
+FT=./ft_ping
+WAIT=3.5	# seconds before Ctrl+C for the network cases
+OK=0
+KO=0
+
+# Replace the program names and the parts that change at each run
+normalize()
+{
+	sed -E \
+		-e 's/^(ft_)?ping: /PROG: /' \
+		-e "s/'(ft_)?ping /'PROG /g" \
+		-e 's/^Usage: (ft_)?ping /Usage: PROG /' \
+		-e 's/time=[0-9.]+ ms/time=X ms/' \
+		-e 's/id 0x[0-9a-f]+ = [0-9]+/id X = X/' \
+		-e 's/id 0x[0-9a-f]{4}/id X/' \
+		-e 's/^ 4500 0054 [0-9a-f]{4} (4000 [0-9a-f]{4}) [0-9a-f]{4}/ 4500 0054 X \1 X/' \
+		-e 's/^( 4  5  00 0054) [0-9a-f]{4}(   2 0000  [0-9a-f]{2}  01) [0-9a-f]{4}/\1 X\2 X/' \
+		-e '/^round-trip/d'
+}
+
+# run_case NAME TIMEOUT ARGS...: run both programs, compare output and exit code
+run_case()
+{
+	local name=$1 limit=$2
+	shift 2
+	if [ "$limit" = 0 ]; then
+		"$REF" "$@" > /tmp/cmp_ref 2>&1; echo "exit $?" >> /tmp/cmp_ref
+		"$FT" "$@" > /tmp/cmp_ft 2>&1; echo "exit $?" >> /tmp/cmp_ft
+	else
+		# --preserve-status: the exit code of the program, not 124
+		timeout --preserve-status -s INT "$limit" "$REF" "$@" > /tmp/cmp_ref 2>&1
+		echo "exit $?" >> /tmp/cmp_ref
+		timeout --preserve-status -s INT "$limit" "$FT" "$@" > /tmp/cmp_ft 2>&1
+		echo "exit $?" >> /tmp/cmp_ft
+	fi
+	if diff <(normalize < /tmp/cmp_ref) <(normalize < /tmp/cmp_ft) > /tmp/cmp_diff; then
+		echo "OK  $name"
+		OK=$((OK + 1))
+	else
+		echo "KO  $name   (< system ping, > ft_ping)"
+		sed 's/^/      /' /tmp/cmp_diff
+		KO=$((KO + 1))
+	fi
+}
+
+if [ "$(id -u)" != 0 ]; then
+	echo "Run it as root (the evaluation is done as root)."
+	exit 1
+fi
+make -s || exit 1
+echo "Reference: $REF"
+echo
+
+echo "== Arguments"
+run_case "no argument"            0
+run_case "-?"                     0 '-?'
+run_case "--help"                 0 --help
+run_case "-h"                     0 -h 8.8.8.8
+run_case "-x"                     0 -x 8.8.8.8
+run_case "--foo"                  0 --foo 8.8.8.8
+run_case "-- only"                0 --
+run_case "--ttl=0"                0 --ttl=0 8.8.8.8
+run_case "--ttl=300"              0 --ttl=300 8.8.8.8
+run_case "--ttl=abc"              0 --ttl=abc 8.8.8.8
+run_case "--ttl without value"    0 --ttl
+
+echo "== Hostname"
+run_case "bad hostname"           0 nexistepas.invalid
+run_case "-v bad hostname"        0 -v nexistepas.invalid
+run_case "good hostname"          $WAIT google.com
+run_case "-v good hostname"       $WAIT -v google.com
+
+echo "== IP"
+run_case "good ip"                $WAIT 8.8.8.8
+run_case "-v good ip"             $WAIT -v 8.8.8.8
+run_case "bad ip (no answer)"     $WAIT 10.255.255.1
+run_case "-v bad ip (no answer)"  $WAIT -v 10.255.255.1
+run_case "localhost"              $WAIT 127.0.0.1
+
+echo "== ICMP errors"
+run_case "--ttl 1"                $WAIT --ttl 1 8.8.8.8
+run_case "-v --ttl 1 (dump)"      $WAIT -v --ttl 1 8.8.8.8
+run_case "broadcast"              $WAIT 255.255.255.255
+
+echo
+echo "$OK OK, $KO KO"
+rm -f /tmp/cmp_ref /tmp/cmp_ft /tmp/cmp_diff
