@@ -11,13 +11,13 @@ WAIT=3.5	# seconds before Ctrl+C for the network cases
 OK=0
 KO=0
 
-# Replace the program names and the parts that change at each run
+# Replace the program names (with or without a path) and the parts that change at each run
 normalize()
 {
 	sed -E \
-		-e 's/^(ft_)?ping: /PROG: /' \
-		-e "s/'(ft_)?ping /'PROG /g" \
-		-e 's/^Usage: (ft_)?ping /Usage: PROG /' \
+		-e 's#^[^ :]*ping: #PROG: #' \
+		-e "s#'[^ ']*ping #'PROG #g" \
+		-e 's#^Usage: [^ ]*ping #Usage: PROG #' \
 		-e 's/time=[0-9.]+ ms/time=X ms/' \
 		-e 's/id 0x[0-9a-f]+ = [0-9]+/id X = X/' \
 		-e 's/id 0x[0-9a-f]{4}/id X/' \
