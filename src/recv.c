@@ -148,6 +148,8 @@ void	recv_packet(t_ping *ping)
 		ip = (struct iphdr *)buf;
 		hlen = ip->ihl * 4;
 	}
+	if (res - hlen < 8)		// not even a whole ICMP header
+		return ;
 	icmp = (struct icmphdr *)(buf + hlen);
 
 	/* ICMP error about one of our packets (only received with SOCK_RAW) */
@@ -168,6 +170,9 @@ void	recv_packet(t_ping *ping)
 	if (icmp->type != ICMP_ECHOREPLY)
 		return ;
 	if (ping->raw && ntohs(icmp->un.echo.id) != ping->id)
+		return ;
+
+	if (res - hlen < 8 + (int)sizeof(sent))	// too short to hold the send time
 		return ;
 
 	ttl = 0;	// unknown with SOCK_DGRAM (no IP header)

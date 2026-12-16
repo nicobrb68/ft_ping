@@ -72,6 +72,13 @@ run_case "--ttl=0"                0 --ttl=0 8.8.8.8
 run_case "--ttl=300"              0 --ttl=300 8.8.8.8
 run_case "--ttl=abc"              0 --ttl=abc 8.8.8.8
 run_case "--ttl without value"    0 --ttl
+run_case "--ve (ambiguous)"       0 --ve 8.8.8.8
+run_case "--t (ambiguous)"        0 --t 8.8.8.8
+run_case "--i (ambiguous)"        0 --i 8.8.8.8
+run_case "--p (ambiguous)"        0 --p 8.8.8.8
+run_case "--he (help)"            0 --he
+run_case "--verbose=1"            0 --verbose=1 8.8.8.8
+run_case "--help=1"               0 --help=1
 
 echo "== Hostname"
 run_case "bad hostname"           0 nexistepas.invalid
@@ -81,6 +88,7 @@ run_case "-v good hostname"       $WAIT -v google.com
 
 echo "== IP"
 run_case "good ip"                $WAIT 8.8.8.8
+run_case "--verb --tt=64"         $WAIT --verb --tt=64 8.8.8.8
 run_case "-v good ip"             $WAIT -v 8.8.8.8
 run_case "bad ip (no answer)"     $WAIT 10.255.255.1
 run_case "-v bad ip (no answer)"  $WAIT -v 10.255.255.1

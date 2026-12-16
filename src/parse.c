@@ -61,13 +61,50 @@ static void	usage_error(void)
 	exit(EXIT_USAGE);
 }
 
-/* True if arg is "--" + the start of name: "--verb" matches "verbose" */
-static int	is_long_option(char *arg, char *name)
+/*
+** Find the long option typed: "--verb" or "--verb=x" -> "verbose".
+** Like the system ping, the start of a name is enough if no other option
+** starts the same way. The list holds every option of the system ping,
+** even the ones we don't handle, in the order it shows them.
+*/
+static const char	*find_long_option(char *arg)
 {
-	int	len;
+	const char	*names[] = {"address", "echo", "mask", "timestamp", "type",
+		"count", "debug", "interval", "numeric", "ignore-routing", "tos",
+		"ttl", "verbose", "timeout", "linger", "flood", "ip-timestamp",
+		"preload", "pattern", "quiet", "route", "size", "help", "usage",
+		"program-name", "version", NULL};
+	int			len;	// length of the name typed, without "--" and "=..."
+	int			count;	// how many names start like it
+	int			found;
 
-	len = strlen(arg + 2);
-	return (len > 0 && strncmp(arg + 2, name, len) == 0);
+	len = 0;
+	while (arg[2 + len] != '\0' && arg[2 + len] != '=')
+		len++;
+	count = 0;
+	found = 0;
+	for (int i = 0; names[i] != NULL; i++)
+	{
+		if (strncmp(arg + 2, names[i], len) == 0)
+		{
+			if ((int)strlen(names[i]) == len)
+				return (names[i]);	// the full name: no doubt
+			count++;
+			found = i;
+		}
+	}
+	if (count == 1)
+		return (names[found]);
+	if (count > 1)
+	{
+		fprintf(stderr, "ft_ping: option '%s' is ambiguous; possibilities:", arg);
+		for (int i = 0; names[i] != NULL; i++)
+			if (strncmp(arg + 2, names[i], len) == 0)
+				fprintf(stderr, " '--%s'", names[i]);
+		fprintf(stderr, "\n");
+		usage_error();
+	}
+	return (NULL);	// no option starts like that
 }
 
 /* Turn the --ttl text into a number between 1 and 255 */
@@ -98,7 +135,9 @@ static int	parse_ttl(char *value)
 /* Read the command line: options (-v, -?, --ttl) and the host */
 void	parse_args(int argc, char **argv, t_ping *ping)
 {
-	int	options_done;
+	int			options_done;
+	const char	*name;		// full name of a long option
+	char		*value;		// what follows '=' in a long option, or NULL
 
 	options_done = 0;
 	for (int i = 1; i < argc; i++)
@@ -112,23 +151,31 @@ void	parse_args(int argc, char **argv, t_ping *ping)
 		/* long option: --verbose, --help, --ttl=N or --ttl N */
 		else if (!options_done && arg[0] == '-' && arg[1] == '-')
 		{
-			if (strncmp(arg, "--ttl", 5) == 0 && (arg[5] == '=' || arg[5] == '\0'))
+			name = find_long_option(arg);
+			value = strchr(arg, '=');	// "--ttl=64": the value is after the '='
+			if (name != NULL && strcmp(name, "ttl") == 0)
 			{
-				if (arg[5] == '=')
-					ping->ttl = parse_ttl(arg + 6);		// --ttl=N: value after '='
+				if (value != NULL)
+					ping->ttl = parse_ttl(value + 1);
 				else if (i + 1 < argc)
-					ping->ttl = parse_ttl(argv[++i]);	// --ttl N: next argument
+					ping->ttl = parse_ttl(argv[++i]);	// --ttl 64: next argument
 				else
 				{
 					fprintf(stderr, "ft_ping: option '--ttl' requires an argument\n");
 					usage_error();
 				}
 			}
-			else if (is_long_option(arg, "verbose"))
+			else if (name != NULL && value != NULL
+				&& (strcmp(name, "verbose") == 0 || strcmp(name, "help") == 0))
+			{
+				fprintf(stderr, "ft_ping: option '--%s' doesn't allow an argument\n", name);
+				usage_error();
+			}
+			else if (name != NULL && strcmp(name, "verbose") == 0)
 				ping->verbose = 1;
-			else if (is_long_option(arg, "help"))
+			else if (name != NULL && strcmp(name, "help") == 0)
 				print_help();
-			else
+			else	// unknown, or an option of the system ping we don't handle
 			{
 				fprintf(stderr, "ft_ping: unrecognized option '%s'\n", arg);
 				usage_error();
