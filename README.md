@@ -3,7 +3,7 @@
 A re-implementation of the `ping` command in C, using the **inetutils-2.0** `ping` as reference.
 42 school project, *system & network* branch.
 
-> **Status: done.** Mandatory part (`-v`, `-?`) and the `--ttl` bonus. Compared as root in a
+> **Status: done.** Mandatory part (`-v`, `-?`) and 4 bonus options: `--ttl`, `-T`, `-r`, `-w`. Compared as root in a
 > Debian VM with the inetutils 2.0 `ping` (built for testing): help text, error messages, exit codes,
 > reply lines, statistics, ICMP errors and their `-v` dump are identical.
 
@@ -51,6 +51,13 @@ ft_ping [OPTION...] HOST
 | `-v`, `--verbose` | verbose output: the header line also shows our identifier (`id 0x1234 = 4660`), and each ICMP error is followed by a dump of the packet it is about |
 | `-?`, `--help` | print the help and exit |
 | `--ttl=N`, `--ttl N` | bonus: send the packets with a TTL of N (1 to 255) |
+| `-T N`, `--tos=N` | bonus: set the type of service (TOS) byte of the IP header (0 to 255) |
+| `-r`, `--ignore-routing` | bonus: no routing table, the host must be on the local network |
+| `-w N`, `--timeout=N` | bonus: stop after N seconds |
+
+Like the system ping, a long option can be shortened while it stays unique (`--verb`, `--tt=64`);
+`--v` is refused as ambiguous (`--verbose` or `--version`). Short options can be grouped (`-vr`),
+and a value can be glued or separate (`-w5`, `-w 5`).
 
 `HOST` is an IPv4 address (`8.8.8.8`) or a hostname (`google.com`).
 
@@ -59,7 +66,7 @@ ft_ping [OPTION...] HOST
 | Code | When |
 |---|---|
 | `0` | at least one reply received, or `-?` |
-| `1` | no reply at all, unknown host, no right to open the socket, sending failed, invalid `--ttl` value |
+| `1` | no reply at all, unknown host, no right to open the socket, sending failed, invalid option value |
 | `64` | usage error: invalid option, missing host (`EX_USAGE`) |
 
 ---
@@ -198,7 +205,8 @@ The subject forbids **reverse** DNS on the replies: the reply lines show the IP,
 ### `static` functions
 
 A function used only in its own file is `static` (`checksum`, `print_help`, `usage_error`,
-`is_long_option`, `parse_ttl`, `is_our_error`, `unreach_text`, `print_error_text`, `print_dump`). Functions called from other files have their prototype in `ft_ping.h`.
+`find_long_option`, `parse_number`, `set_value`, `takes_value`, `is_flag`, `is_our_error`,
+`unreach_text`, `print_error_text`, `print_dump`). Functions called from other files have their prototype in `ft_ping.h`.
 
 ### Round-trip time
 
@@ -310,14 +318,31 @@ ICMP: type 8, code 0, size 64, id 0x0a79, seq 0x0000
 - TTL `01`: our `--ttl 1`, which reached 0 at the first router.
 - The last line is our ICMP header: echo request (8), our id, our sequence.
 
+### Bonus options
+
+| Option | How |
+|---|---|
+| `--ttl N` | `setsockopt(IPPROTO_IP, IP_TTL)` (details below) |
+| `-T N` | `setsockopt(IPPROTO_IP, IP_TOS)`: the TOS byte of the IP header (shown in the `-v` dump, `TOS` column) |
+| `-r` | `setsockopt(SOL_SOCKET, SO_DONTROUTE)`: the kernel does not use the routing table. `-r 8.8.8.8` fails with `sending packet: Network is unreachable` (not on the local network), `-r 10.0.2.2` works |
+| `-w N` | `main` remembers the start time; right after each request, if N seconds have passed, the loop stops (the system ping sends at 0, 1, ..., N s and stops just after the request at N s) |
+
+`parse_number` reads every option value with `strtoul`, like the system ping: as **unsigned**, so
+`-1` wraps to a huge number and is "too big", while `-0` is "too small". Limits: `--ttl` 1-255,
+`-T` 0-255, `-w` 1-2147483647.
+
+Before writing an error on stderr after the `PING` line, `fflush(stdout)`: otherwise, when the output
+goes to a file or a pipe (a `diff` during the evaluation), the buffered `PING` line would come after
+the error.
+
 ### `--ttl` (bonus)
 
 Each router decrements the TTL of the IP header; at 0 it drops the packet and sends back
 *Time Exceeded*. We don't build the IP header, the kernel does: `setsockopt(fd, IPPROTO_IP, IP_TTL, ...)`
 asks it to use our value.
 
-`parse_ttl` reads the value with `strtol`, which also says where it stopped (`end`): `"12a"` stops
-on `"a"`, so it is invalid (`atoi` would silently give 12). Errors, same as inetutils:
+`parse_number` reads the value with `strtoul`, which also says where it stopped (`end`): `"12a"` stops
+on `"a"`, so it is invalid (`atoi` would silently give 12). Errors, same as the system ping:
 
 | Input | Message | Exit |
 |---|---|---|
@@ -369,6 +394,10 @@ During the loop we only keep counters and running sums, never the list of all th
 ./ft_ping -v --ttl 1 8.8.8.8  # the same, with the dump
 ./ft_ping --ttl=300 x       # option value too big: 300, exit 1
 ./ft_ping 255.255.255.255   # broadcast: sent (in the VM: Destination Net Unreachable)
+./ft_ping -w 2 8.8.8.8      # stops by itself after 2 s (3 requests)
+./ft_ping -T 16 -v --ttl 1 -w 1 8.8.8.8   # TOS 10 in the dump
+./ft_ping -r 8.8.8.8        # sending packet: Network is unreachable
+sudo ./tests/compare.sh /path/to/ping     # every case above, compared with the system ping
 echo $?                     # exit code of the last command
 valgrind --leak-check=full ./ft_ping 8.8.8.8
 ```
@@ -415,3 +444,6 @@ rights, not of code (`chmod u+s` on a copy of `ft_ping` gives the same output).
 - **What if you are not root?** Raw socket refused -> unprivileged ICMP socket. If that is refused too:
   `Lacking privilege for icmp socket.` and exit 1.
 - **What if `sendto` fails?** Message `sending packet: ...` and exit 1 right away, like inetutils.
+- **Your bonuses?** `--ttl`, `-T` (TOS), `-r` (no routing), `-w` (time limit): 3 `setsockopt` and a
+  time check in the main loop.
+- **Why is `-1` "too big"?** Values are read as unsigned (`strtoul`), like the system ping.

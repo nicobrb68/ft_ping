@@ -137,7 +137,10 @@ void	recv_packet(t_ping *ping)
 	if (res == -1)
 	{
 		if (errno != EAGAIN && errno != EINTR)
+		{
+			fflush(stdout);
 			fprintf(stderr, "ft_ping: receiving packet: %s\n", strerror(errno));
+		}
 		return ;
 	}
 

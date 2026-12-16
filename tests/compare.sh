@@ -22,8 +22,8 @@ normalize()
 		-e 's/time=[0-9.]+ ms/time=X ms/' \
 		-e 's/id 0x[0-9a-f]+ = [0-9]+/id X = X/' \
 		-e 's/id 0x[0-9a-f]{4}/id X/' \
-		-e 's/^ 4500 0054 [0-9a-f]{4} (4000 [0-9a-f]{4}) [0-9a-f]{4}/ 4500 0054 X \1 X/' \
-		-e 's/^( 4  5  00 0054) [0-9a-f]{4}(   2 0000  [0-9a-f]{2}  01) [0-9a-f]{4}/\1 X\2 X/' \
+		-e 's/^ (45[0-9a-f]{2} 0054) [0-9a-f]{4} (4000 [0-9a-f]{4}) [0-9a-f]{4}/ \1 X \2 X/' \
+		-e 's/^( 4  5  [0-9a-f]{2} 0054) [0-9a-f]{4}(   2 0000  [0-9a-f]{2}  01) [0-9a-f]{4}/\1 X\2 X/' \
 		-e '/^round-trip/d'
 }
 
@@ -79,6 +79,20 @@ run_case "--p (ambiguous)"        0 --p 8.8.8.8
 run_case "--he (help)"            0 --he
 run_case "--verbose=1"            0 --verbose=1 8.8.8.8
 run_case "--help=1"               0 --help=1
+
+echo "== Bonus: -w, -T, -r"
+for a in "-w" "-w abc" "-w 0" "-w -1" "-w -0" "-w 2147483648" "-w1v" "--timeout" \
+	"-T" "-T abc" "-T -1" "-T 256" "--tos" "--ttl=-5" "--ignore-routing=1"; do
+	run_case "$a" 0 $a 8.8.8.8
+done
+run_case "-w 2"                   4 -w 2 8.8.8.8
+run_case "-vw2"                   4 -vw2 8.8.8.8
+run_case "--timeout=2 no answer"  4 --timeout=2 10.255.255.1
+run_case "-T 16 -w 1"             4 -T 16 -w 1 8.8.8.8
+run_case "--tos=16 dump"          4 --tos=16 -v --ttl 1 -w 1 8.8.8.8
+run_case "-r 8.8.8.8 (refused)"   4 -r 8.8.8.8
+run_case "-r 10.0.2.2 (local)"    4 -r -w 1 10.0.2.2
+run_case "-r 127.0.0.1"           4 -r -w 1 127.0.0.1
 
 echo "== Hostname"
 run_case "bad hostname"           0 nexistepas.invalid

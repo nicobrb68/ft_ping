@@ -30,6 +30,20 @@ void	create_socket(t_ping *ping)
 		fprintf(stderr, "ft_ping: setsockopt: %s\n", strerror(errno));
 		exit(1);
 	}
+	/* -T: the type of service is in the IP header too */
+	if (ping->tos >= 0
+		&& setsockopt(res, IPPROTO_IP, IP_TOS, &ping->tos, sizeof(ping->tos)) == -1)
+	{
+		fprintf(stderr, "ft_ping: setsockopt: %s\n", strerror(errno));
+		exit(1);
+	}
+	/* -r: no routing table, the host must be on our local network */
+	if (ping->dontroute
+		&& setsockopt(res, SOL_SOCKET, SO_DONTROUTE, &on, sizeof(on)) == -1)
+	{
+		fprintf(stderr, "ft_ping: setsockopt: %s\n", strerror(errno));
+		exit(1);
+	}
 	/* the TTL is in the IP header: ask the kernel to put our value there */
 	if (ping->ttl > 0
 		&& setsockopt(res, IPPROTO_IP, IP_TTL, &ping->ttl, sizeof(ping->ttl)) == -1)

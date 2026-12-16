@@ -107,24 +107,29 @@ static const char	*find_long_option(char *arg)
 	return (NULL);	// no option starts like that
 }
 
-/* Turn the --ttl text into a number between 1 and 255 */
-static int	parse_ttl(char *value)
+/*
+** Turn an option value into a number between min and max.
+** Like the system ping it is read as unsigned: "-5" wraps to a huge
+** number, so it is "too big", while "-0" is 0, "too small".
+*/
+static int	parse_number(char *value, unsigned long min, unsigned long max)
 {
-	char	*end;
-	long	n;
+	char			*end;
+	unsigned long	n;
 
-	n = strtol(value, &end, 10);
+	errno = 0;
+	n = strtoul(value, &end, 10);
 	if (*value == '\0' || *end != '\0')
 	{
 		fprintf(stderr, "ft_ping: invalid value (`%s' near `%s')\n", value, end);
 		exit(1);
 	}
-	if (n < 1)
+	if (n < min)
 	{
 		fprintf(stderr, "ft_ping: option value too small: %s\n", value);
 		exit(1);
 	}
-	if (n > 255)
+	if (n > max || errno == ERANGE)
 	{
 		fprintf(stderr, "ft_ping: option value too big: %s\n", value);
 		exit(1);
@@ -132,7 +137,32 @@ static int	parse_ttl(char *value)
 	return (n);
 }
 
-/* Read the command line: options (-v, -?, --ttl) and the host */
+/* Store the value of an option that takes one: --ttl, -T / --tos, -w / --timeout */
+static void	set_value(t_ping *ping, const char *name, char *value)
+{
+	if (strcmp(name, "ttl") == 0)
+		ping->ttl = parse_number(value, 1, 255);
+	else if (strcmp(name, "tos") == 0)
+		ping->tos = parse_number(value, 0, 255);
+	else
+		ping->timeout = parse_number(value, 1, INT_MAX);
+}
+
+/* True for the long options we handle that take a value */
+static int	takes_value(const char *name)
+{
+	return (strcmp(name, "ttl") == 0 || strcmp(name, "tos") == 0
+		|| strcmp(name, "timeout") == 0);
+}
+
+/* True for the long options we handle that take no value */
+static int	is_flag(const char *name)
+{
+	return (strcmp(name, "verbose") == 0 || strcmp(name, "help") == 0
+		|| strcmp(name, "ignore-routing") == 0);
+}
+
+/* Read the command line: options (-v, -?, -r, -T, -w, --ttl) and the host */
 void	parse_args(int argc, char **argv, t_ping *ping)
 {
 	int			options_done;
@@ -153,26 +183,27 @@ void	parse_args(int argc, char **argv, t_ping *ping)
 		{
 			name = find_long_option(arg);
 			value = strchr(arg, '=');	// "--ttl=64": the value is after the '='
-			if (name != NULL && strcmp(name, "ttl") == 0)
+			if (name != NULL && takes_value(name))
 			{
 				if (value != NULL)
-					ping->ttl = parse_ttl(value + 1);
+					set_value(ping, name, value + 1);
 				else if (i + 1 < argc)
-					ping->ttl = parse_ttl(argv[++i]);	// --ttl 64: next argument
+					set_value(ping, name, argv[++i]);	// --ttl 64: next argument
 				else
 				{
-					fprintf(stderr, "ft_ping: option '--ttl' requires an argument\n");
+					fprintf(stderr, "ft_ping: option '--%s' requires an argument\n", name);
 					usage_error();
 				}
 			}
-			else if (name != NULL && value != NULL
-				&& (strcmp(name, "verbose") == 0 || strcmp(name, "help") == 0))
+			else if (name != NULL && is_flag(name) && value != NULL)
 			{
 				fprintf(stderr, "ft_ping: option '--%s' doesn't allow an argument\n", name);
 				usage_error();
 			}
 			else if (name != NULL && strcmp(name, "verbose") == 0)
 				ping->verbose = 1;
+			else if (name != NULL && strcmp(name, "ignore-routing") == 0)
+				ping->dontroute = 1;
 			else if (name != NULL && strcmp(name, "help") == 0)
 				print_help();
 			else	// unknown, or an option of the system ping we don't handle
@@ -182,13 +213,29 @@ void	parse_args(int argc, char **argv, t_ping *ping)
 			}
 		}
 
-		/* short options: "-v", "-?", or grouped "-v?" -> one letter at a time */
+		/* short options: "-v", "-?", or grouped "-vr" -> one letter at a time */
+		/* -T and -w take a value: the rest of the word ("-w5") or the next one */
 		else if (!options_done && arg[0] == '-' && arg[1] != '\0')
 		{
 			for (int j = 1; arg[j] != '\0'; j++)
 			{
-				if (arg[j] == 'v')
+				if (arg[j] == 'T' || arg[j] == 'w')
+				{
+					if (arg[j + 1] != '\0')
+						set_value(ping, arg[j] == 'T' ? "tos" : "timeout", arg + j + 1);
+					else if (i + 1 < argc)
+						set_value(ping, arg[j] == 'T' ? "tos" : "timeout", argv[++i]);
+					else
+					{
+						fprintf(stderr, "ft_ping: option requires an argument -- '%c'\n", arg[j]);
+						usage_error();
+					}
+					break ;		// the rest of the word was the value
+				}
+				else if (arg[j] == 'v')
 					ping->verbose = 1;
+				else if (arg[j] == 'r')
+					ping->dontroute = 1;
 				else if (arg[j] == '?')
 					print_help();
 				else

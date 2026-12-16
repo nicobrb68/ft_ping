@@ -11,6 +11,7 @@ void	send_packet(t_ping *ping)
 			(struct sockaddr *)&ping->addr, sizeof(ping->addr));
 	if (res == -1)	// inetutils stops right away, without the statistics
 	{
+		fflush(stdout);		// the lines already printed must come before the error
 		fprintf(stderr, "ft_ping: sending packet: %s\n", strerror(errno));
 		exit(1);
 	}

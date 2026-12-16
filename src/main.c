@@ -38,9 +38,12 @@ static void	wait_replies(t_ping *ping)
 
 int	main(int argc, char **argv)
 {
-	t_ping	ping;
+	t_ping			ping;
+	struct timeval	start;	// for -w
+	struct timeval	now;
 
 	memset(&ping, 0, sizeof(ping));
+	ping.tos = -1;					// -T not given
 	ping.id = getpid() & 0xFFFF;	// identifies our packets (16 bits)
 	parse_args(argc, argv, &ping);
 	resolve_host(&ping);
@@ -50,9 +53,15 @@ int	main(int argc, char **argv)
 		printf(", id 0x%04x = %d", ping.id, ping.id);	// our identifier, hex and decimal
 	printf("\n");
 	signal(SIGINT, handle_sigint);
+	gettimeofday(&start, NULL);
 	while (!g_stop)
 	{
 		send_packet(&ping);
+		/* -w: stop right after the request sent at the time limit */
+		gettimeofday(&now, NULL);
+		if (ping.timeout > 0 && now.tv_sec - start.tv_sec
+			+ (now.tv_usec - start.tv_usec) / 1000000.0 >= ping.timeout)
+			break ;
 		wait_replies(&ping);
 		ping.seq++;
 	}

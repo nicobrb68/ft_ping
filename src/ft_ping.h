@@ -14,6 +14,7 @@
 # include <netinet/ip.h>	// struct iphdr
 # include <signal.h>
 # include <math.h>			// sqrt
+# include <limits.h>		// INT_MAX
 
 # define EXIT_USAGE 64
 # define PACKET_SIZE 64
@@ -49,6 +50,9 @@ typedef struct s_ping
 	int					seq;
 	int					raw;					// 1 if SOCK_RAW, 0 if SOCK_DGRAM
 	int					ttl;					// --ttl value, 0 = system default
+	int					tos;					// -T value, -1 = system default
+	int					dontroute;				// -r: 1 = send only on the local network
+	int					timeout;				// -w value in seconds, 0 = no limit
 	int					transmitted;			// echo requests sent
 	int					received;				// echo replies
 	int					duplicates;				// replies received twice
