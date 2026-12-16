@@ -7,7 +7,8 @@
 
 REF=${1:-ping}
 FT=./ft_ping
-WAIT=3.5	# seconds before Ctrl+C for the network cases
+WAIT=1.5	# seconds before Ctrl+C: 2 packets (0 s and ~1.1 s), far from a 3rd one
+		# (the VM clock is irregular: a packet every 1.02 to 1.2 s)
 OK=0
 KO=0
 
